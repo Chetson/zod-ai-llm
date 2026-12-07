@@ -41,6 +41,7 @@ from app.prompts import (
     build_formatter_payload,
     today_iso,
 )
+from app.query import plan_query
 from app.schemas import (
     ChatConfigResponse,
     ChatRequest,
@@ -51,7 +52,7 @@ from app.schemas import (
 )
 from app.scope import build_web_query, detect_out_of_scope
 from app.search import CATEGORY_BOOST, chunk_count
-from app.tools import search_knowledge
+from app.tools import request_clarification, search_knowledge
 from app.web import web_search
 
 logger = logging.getLogger(__name__)
@@ -74,7 +75,10 @@ def _add_usage(total: dict[str, int], usage: dict[str, int] | None) -> None:
         total[key] = total.get(key, 0) + int(usage.get(key, 0))
 
 
-TOOL_REGISTRY = {tool.name: tool for tool in (search_knowledge, web_search)}
+TOOL_REGISTRY = {
+    tool.name: tool
+    for tool in (search_knowledge, web_search, request_clarification)
+}
 
 
 def _tool_sources(name: str, parsed: dict[str, object]) -> list[dict[str, object]]:
@@ -184,6 +188,51 @@ async def _ensure_session(
     return state
 
 
+async def _direct_answer_events(
+    *,
+    session_id: str,
+    answer: str,
+    sources: list[dict[str, object]],
+    started: float,
+    phase: str = "clarify",
+    status_text: str = "Нужно уточнение",
+    used_tool: bool = False,
+) -> AsyncIterator[dict[str, Any]]:
+    yield _status(status_text, phase)
+    yield {"event": "answer", "data": {"delta": answer}}
+    if sources:
+        yield {"event": "sources", "data": {"items": sources}}
+
+    memory_saved = True
+    try:
+        await session_store.append_message(
+            session_id,
+            "assistant",
+            answer,
+            sources=sources,
+            used_tool=used_tool,
+        )
+    except Exception:
+        logger.exception("chat: direct answer memory save failed")
+        memory_saved = False
+
+    yield {
+        "event": "done",
+        "data": {
+            "session_id": session_id,
+            "lead_model": settings.llm_lead_model,
+            "formatter_model": settings.llm_formatter_model,
+            "eval_model": settings.eval_model,
+            "elapsed_ms": int((time.monotonic() - started) * 1000),
+            "used_tool": used_tool,
+            "sources": sources,
+            "usage": {},
+            "evaluation": None,
+            "memory_saved": memory_saved,
+        },
+    }
+
+
 async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, Any]]:
     started = time.monotonic()
     try:
@@ -268,7 +317,6 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
         return
 
     history_for_formatter = _history_dicts(stored_messages[:-1])[-6:]
-    yield _status("Проверяю базу знаний…", "start")
 
     usage_total: dict[str, int] = {}
     sources_by_id: dict[str, dict[str, object]] = {}
@@ -276,6 +324,71 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
     research_text = ""
     used_tool = False
     scope_web_context = ""
+    retrieval_context = ""
+
+    yield _status("Анализирую запрос…", "query")
+    plan = await plan_query(
+        question=question,
+        history=_history_dicts(stored_messages[:-1])[-4:],
+        summary=summary,
+        session_id=session_id,
+    )
+
+    if plan.needs_clarification:
+        answer = plan.clarifying_question
+        if plan.options:
+            answer += "\n\n" + "\n".join(f"- {option}" for option in plan.options)
+        async for event in _direct_answer_events(
+            session_id=session_id,
+            answer=answer,
+            sources=[],
+            started=started,
+            status_text="Нужно уточнение",
+        ):
+            yield event
+        return
+
+    if scope is None and plan.needs_retrieval:
+        normalized_query = plan.search_query or question
+        yield _status("Ищу по нормализованному запросу…", "query")
+        rag_id = "rag-presearch"
+        yield {
+            "event": "tool_call",
+            "data": {
+                "id": rag_id,
+                "name": "search_knowledge",
+                "args": {"query": normalized_query, "limit": 6},
+            },
+        }
+        try:
+            raw_rag = await search_knowledge.ainvoke(
+                {"query": normalized_query, "limit": 6}
+            )
+            parsed_rag = json.loads(raw_rag)
+        except Exception as exc:
+            logger.exception("chat: auto RAG failed")
+            parsed_rag = {"error": str(exc), "results": []}
+        used_tool = True
+        rag_items = _tool_sources("search_knowledge", parsed_rag)
+        for source in rag_items:
+            sources_by_id[str(source["id"])] = source
+        yield {
+            "event": "tool_result",
+            "data": {
+                "id": rag_id,
+                "name": "search_knowledge",
+                "ok": bool(rag_items),
+                "error": parsed_rag.get("error"),
+                "count": len(rag_items),
+                "items": [_source_meta(source) for source in rag_items],
+            },
+        }
+        if rag_items:
+            retrieval_context = "\n".join(
+                f"[{index}] {source.get('title')} — {source.get('section')}\n"
+                f"{str(source.get('content', ''))[:1200]}"
+                for index, source in enumerate(rag_items[:5], 1)
+            )
 
     if scope is not None:
         yield _status(
@@ -338,6 +451,24 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
         conversation: list[Any] = [
             SystemMessage(content=LEAD_SYSTEM_PROMPT.format(today=today_iso())),
         ]
+        if plan.search_query:
+            conversation.append(
+                SystemMessage(
+                    content=(
+                        "Нормализованный поисковый запрос (для search_knowledge): "
+                        f"{plan.search_query}"
+                    )
+                )
+            )
+        if retrieval_context:
+            conversation.append(
+                SystemMessage(
+                    content=(
+                        "ПРЕДВАРИТЕЛЬНЫЙ RAG-ПОИСК УЖЕ ВЫПОЛНЕН. Используй эти фрагменты; "
+                        "не повторяй тот же поиск без необходимости.\n" + retrieval_context
+                    )
+                )
+            )
         if scope is not None:
             conversation.append(
                 SystemMessage(
@@ -345,6 +476,9 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
                         f"Вопрос затрагивает {scope.label}. Zod — TypeScript/JavaScript. "
                         "Используй внешние результаты ниже и/или search_knowledge. "
                         "Если это аналоги в разных языках — объясни сходство и различие. "
+                        "Если вопрос спрашивает про аналогию, в выжимке явно зафиксируй: "
+                        "«Да, это концептуальные аналоги по назначению, но для разных языков "
+                        "и не взаимозаменяемые пакеты». "
                         "Не придумывай Python-пакеты. Если доказательств нет, честно объясни, "
                         "почему ответ невозможен."
                     )
@@ -371,6 +505,8 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
         conversation.extend(_to_lc_history(stored_messages))
 
         max_steps = max(1, settings.llm_agent_max_steps)
+        clarification_text = ""
+        clarification_options: list[str] = []
         for step in range(max_steps):
             yield _status(
                 f"Ведущая модель анализирует вопрос (шаг {step + 1}/{max_steps})",
@@ -428,6 +564,19 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
                     "data": {"id": call_id, "name": name, "args": args},
                 }
 
+                if name == "request_clarification":
+                    clarification_text = str(
+                        args.get("question") or "Уточните, пожалуйста, вопрос о Zod."
+                    )
+                    raw_options = args.get("options") or []
+                    if isinstance(raw_options, list):
+                        clarification_options = [
+                            str(option).strip()
+                            for option in raw_options
+                            if str(option).strip()
+                        ][:3]
+                    break
+
                 tool = TOOL_REGISTRY.get(name)
                 if tool is None:
                     raw_result = json.dumps(
@@ -479,6 +628,26 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
                         name=name,
                     )
                 )
+
+            if clarification_text:
+                break
+
+        if clarification_text:
+            answer = clarification_text
+            if clarification_options:
+                answer += "\n\n" + "\n".join(
+                    f"- {option}" for option in clarification_options
+                )
+            async for event in _direct_answer_events(
+                session_id=session_id,
+                answer=answer,
+                sources=[],
+                started=started,
+                status_text="Нужно уточнение",
+                used_tool=used_tool,
+            ):
+                yield event
+            return
 
         if not research_text:
             research_text = next(

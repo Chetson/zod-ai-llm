@@ -87,3 +87,17 @@ async def search_knowledge(query: str, limit: int = 6) -> str:
         },
         ensure_ascii=False,
     )
+
+
+@tool
+async def request_clarification(question: str, options: list[str] | None = None) -> str:
+    """Задаёт пользователю уточняющий вопрос, если после поиска всё ещё непонятно.
+
+    Args:
+        question: Конкретный уточняющий вопрос.
+        options: 2–3 коротких варианта ответа.
+    """
+    return json.dumps(
+        {"clarification": question, "options": options or []},
+        ensure_ascii=False,
+    )

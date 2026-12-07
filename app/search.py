@@ -16,6 +16,7 @@ CATEGORY_BOOST = {
     "packages": 0.04,
     "integrations": 0.03,
     "v4": 0.02,
+    "web": 0.5,
     "blog": 0.0,
 }
 

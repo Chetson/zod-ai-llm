@@ -69,26 +69,36 @@ def _base_kwargs(config: Settings, *, role: str, session_id: str) -> dict[str, A
         "formatter": config.llm_formatter_model,
         "eval": config.eval_model,
         "summary": config.llm_summary_model,
+        "query": config.llm_query_model,
     }
     is_eval = role == "eval"
     is_summary = role == "summary"
-    non_streaming = is_eval or is_summary
+    is_query = role == "query"
+    non_streaming = is_eval or is_summary or is_query
     kwargs: dict[str, Any] = {
         "model": models[role],
         "base_url": config.llm_base_url,
         "api_key": _require_api_key(config),
         "temperature": (
-            config.eval_temperature
-            if is_eval
-            else (0.2 if is_summary else config.llm_temperature)
+            0.0
+            if is_query
+            else (
+                config.eval_temperature
+                if is_eval
+                else (0.2 if is_summary else config.llm_temperature)
+            )
         ),
         "max_completion_tokens": (
-            config.eval_max_output_tokens
-            if is_eval
+            config.llm_query_max_output_tokens
+            if is_query
             else (
-                config.llm_summary_max_output_tokens
-                if is_summary
-                else config.llm_max_output_tokens
+                config.eval_max_output_tokens
+                if is_eval
+                else (
+                    config.llm_summary_max_output_tokens
+                    if is_summary
+                    else config.llm_max_output_tokens
+                )
             )
         ),
         "streaming": not non_streaming,
@@ -105,6 +115,10 @@ def _base_kwargs(config: Settings, *, role: str, session_id: str) -> dict[str, A
     if is_summary:
         if config.llm_summary_reasoning_effort:
             kwargs["reasoning_effort"] = config.llm_summary_reasoning_effort
+        return kwargs
+    if is_query:
+        if config.llm_query_reasoning_effort:
+            kwargs["reasoning_effort"] = config.llm_query_reasoning_effort
         return kwargs
     effort = (
         config.llm_lead_reasoning_effort
@@ -128,10 +142,16 @@ def _ollama_kwargs(config: Settings, *, role: str) -> dict[str, Any]:
         "formatter": config.llm_formatter_model,
         "eval": config.eval_model,
         "summary": config.llm_summary_model,
+        "query": config.llm_query_model,
     }
     is_eval = role == "eval"
     is_summary = role == "summary"
-    if is_eval:
+    is_query = role == "query"
+    if is_query:
+        effort = config.llm_query_reasoning_effort
+        num_predict = config.llm_query_max_output_tokens
+        temperature = 0.0
+    elif is_eval:
         effort = config.eval_reasoning_effort
         num_predict = config.eval_max_output_tokens
         temperature = config.eval_temperature
@@ -158,7 +178,7 @@ def _ollama_kwargs(config: Settings, *, role: str) -> dict[str, Any]:
         "keep_alive": config.llm_keep_alive,
         "validate_model_on_init": False,
     }
-    if is_eval:
+    if is_eval or is_query:
         kwargs["format"] = "json"
     return kwargs
 
@@ -188,6 +208,10 @@ def build_eval_model(config: Settings = settings, *, session_id: str) -> BaseCha
 
 def build_summary_model(config: Settings = settings, *, session_id: str) -> BaseChatModel:
     return _build_model(config, role="summary", session_id=session_id)
+
+
+def build_query_model(config: Settings = settings, *, session_id: str) -> BaseChatModel:
+    return _build_model(config, role="query", session_id=session_id)
 
 
 def message_text(message: Any) -> str:

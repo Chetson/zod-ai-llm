@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     llm_summary_model: str = "hy4-flash"
     llm_summary_reasoning_effort: str | None = "none"
     llm_summary_max_output_tokens: int = 600
+    llm_query_model: str = "qwen3:1.7b"
+    llm_query_reasoning_effort: str | None = "none"
+    llm_query_max_output_tokens: int = 512
 
     # Eval-слой: проверка RAG-ответов на выдумки
     eval_enabled: bool = True
