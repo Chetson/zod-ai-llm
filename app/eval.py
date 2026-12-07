@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -16,6 +17,30 @@ logger = logging.getLogger(__name__)
 
 class EvalParseError(ValueError):
     pass
+
+
+PYTHON_CODE_RE = re.compile(
+    r"(pip\s+install|from\s+zod\s+import|import\s+zod\b|```(?:python|py)\b)",
+    re.IGNORECASE,
+)
+PYTHON_WORDS_RE = re.compile(
+    r"\b(python|fastapi|django|flask|pydantic|pip\s+install|pypi)\b",
+    re.IGNORECASE,
+)
+
+
+def deterministic_grounding_claims(
+    answer: str,
+    sources: list[dict[str, object]],
+) -> list[str]:
+    """Ловит явные языковые галлюцинации, которые не требуют LLM-судьи."""
+    corpus = "\n".join(str(source.get("content", "")) for source in sources)
+    claims: list[str] = []
+    if PYTHON_CODE_RE.search(answer) and not PYTHON_WORDS_RE.search(corpus):
+        claims.append(
+            "Ответ содержит Python-код или установку пакетов, которых нет в документации Zod"
+        )
+    return claims
 
 
 def parse_eval_verdict(raw: str) -> dict[str, Any]:
@@ -104,6 +129,18 @@ async def evaluate_answer(
             checked=False,
             reason="Пустой ответ",
             model=config.eval_model,
+        )
+
+    deterministic_claims = deterministic_grounding_claims(answer, sources)
+    if deterministic_claims:
+        return EvalResult(
+            checked=True,
+            passed=False,
+            grounded=False,
+            confidence=1.0,
+            unsupported_claims=deterministic_claims,
+            reason="Сработала детерминированная проверка языка/пакетов",
+            model="deterministic",
         )
 
     try:

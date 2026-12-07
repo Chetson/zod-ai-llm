@@ -48,6 +48,7 @@ from app.schemas import (
     ChatUsage,
     EvalResult,
 )
+from app.scope import detect_out_of_scope
 from app.search import CATEGORY_BOOST, chunk_count
 from app.tools import search_knowledge
 
@@ -156,6 +157,77 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
 
     session_id = resolve_session_id(request.session_id)
 
+    try:
+        state = await _ensure_session(request, session_id, question)
+        yield {
+            "event": "session",
+            "data": {
+                "session_id": session_id,
+                "title": state.title,
+            },
+        }
+    except Exception:
+        logger.exception("chat: session store failed")
+        yield {
+            "event": "error",
+            "data": {"message": "Хранилище сессий недоступно. Проверьте Redis."},
+        }
+        return
+
+    scope = detect_out_of_scope(question)
+    if scope is not None:
+        yield _status(
+            "Вопрос вне TypeScript/JavaScript — отвечаю без RAG и eval.", "scope"
+        )
+        scope_source = {
+            "id": f"scope-{scope.language}",
+            "title": "Zod — TypeScript-first",
+            "section": scope.label,
+            "category": "scope",
+            "source": "https://zod.dev",
+            "document_path": "",
+            "similarity": None,
+        }
+        memory_saved = True
+        try:
+            await session_store.append_message(session_id, "user", question)
+        except Exception:
+            logger.exception("chat: scope user save failed")
+            memory_saved = False
+
+        yield {"event": "answer", "data": {"delta": scope.answer}}
+        yield {"event": "sources", "data": {"items": [scope_source]}}
+
+        try:
+            await session_store.append_message(
+                session_id,
+                "assistant",
+                scope.answer,
+                sources=[scope_source],
+                used_tool=False,
+            )
+        except Exception:
+            logger.exception("chat: scope assistant save failed")
+            memory_saved = False
+
+        yield {
+            "event": "done",
+            "data": {
+                "session_id": session_id,
+                "lead_model": settings.llm_lead_model,
+                "formatter_model": settings.llm_formatter_model,
+                "eval_model": settings.eval_model,
+                "elapsed_ms": int((time.monotonic() - started) * 1000),
+                "used_tool": False,
+                "sources": [scope_source],
+                "usage": {},
+                "evaluation": None,
+                "memory_saved": memory_saved,
+                "scope": scope.language,
+            },
+        }
+        return
+
     if not settings.llm_ready:
         yield {
             "event": "error",
@@ -191,16 +263,8 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
         }
         return
 
+    summary = ""
     try:
-        state = await _ensure_session(request, session_id, question)
-        yield {
-            "event": "session",
-            "data": {
-                "session_id": session_id,
-                "title": state.title,
-            },
-        }
-
         if await session_store.count(session_id) > settings.session_summary_trigger:
             yield _status("Сжимаю историю диалога…", "memory")
         summary = await session_store.summarize_if_needed(
