@@ -3,9 +3,12 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api import router
 from app.config import settings
@@ -15,6 +18,8 @@ from app.schemas import HealthResponse
 from app.search import chunk_count
 
 logger = logging.getLogger(__name__)
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 @asynccontextmanager
@@ -45,16 +50,24 @@ app.add_middleware(
 )
 
 app.include_router(router)
+if STATIC_DIR.is_dir():
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/", include_in_schema=False)
 async def root() -> dict[str, str]:
     return {
         "service": "zod-kb",
+        "chat": "/chat",
         "docs": "/docs",
         "health": "/health",
         "search": "POST /api/search",
     }
+
+
+@app.get("/chat", include_in_schema=False)
+async def chat_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "chat.html")
 
 
 @app.get("/health", response_model=HealthResponse, tags=["system"])

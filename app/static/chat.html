@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zod Knowledge Assistant</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/chat.css" />
+    <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+    <script defer src="/static/chat.js"></script>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo">Z</div>
+          <div class="brand-text">
+            <h1>Zod Knowledge</h1>
+            <p>RAG-ассистент по русской документации Zod 4</p>
+          </div>
+        </div>
+        <div class="model-chips" id="model-chips">
+          <span class="chip"><i></i> ведущая: —</span>
+          <span class="chip"><i></i> редактор: —</span>
+        </div>
+        <button class="icon-button" id="settings-button" title="Настройки API">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="currentColor"/>
+            <path d="M19.4 13.5a7.7 7.7 0 0 0 .05-1.5 7.7 7.7 0 0 0-.05-1.5l2-1.55-2-3.46-2.4.97a7.9 7.9 0 0 0-2.6-1.5L14 2h-4l-.4 2.96a7.9 7.9 0 0 0-2.6 1.5l-2.4-.97-2 3.46 2 1.55A7.7 7.7 0 0 0 4.55 12c0 .5.02 1 .05 1.5l-2 1.55 2 3.46 2.4-.97a7.9 7.9 0 0 0 2.6 1.5L10 22h4l.4-2.96a7.9 7.9 0 0 0 2.6-1.5l2.4.97 2-3.46-2-1.55Z" fill="currentColor" opacity=".65"/>
+          </svg>
+        </button>
+      </header>
+
+      <div class="banner hidden" id="banner"></div>
+
+      <main class="layout">
+        <section class="chat-pane">
+          <div class="chat-scroll" id="chat-scroll">
+            <div class="welcome" id="welcome">
+              <div class="welcome-badge">RAG · pgvector · LangChain</div>
+              <h2>Спросите что угодно о Zod 4</h2>
+              <p>
+                Ассистент сам решит, нужно ли идти в базу знаний, найдёт фрагменты
+                документации и попросит вторую модель оформить ответ.
+              </p>
+              <div class="suggestions">
+                <button class="suggestion" data-prompt="Как расширить объектную схему и сделать часть полей необязательными?">
+                  Как расширить объектную схему?
+                </button>
+                <button class="suggestion" data-prompt="Чем safeParse отличается от parse и как обработать ошибки?">
+                  safeParse vs parse
+                </button>
+                <button class="suggestion" data-prompt="Как работают codecs и encode/decode в Zod 4?">
+                  Как работают codecs?
+                </button>
+                <button class="suggestion" data-prompt="Что изменилось при миграции с Zod 3 на Zod 4?">
+                  Миграция с Zod 3
+                </button>
+              </div>
+            </div>
+            <div class="messages" id="messages"></div>
+          </div>
+
+          <form class="composer" id="composer">
+            <div class="composer-box">
+              <textarea
+                id="input"
+                rows="1"
+                maxlength="8000"
+                placeholder="Спросите про Zod: схемы, методы, ошибки, миграцию…"
+              ></textarea>
+              <button type="submit" class="send-button" id="send-button" title="Отправить">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2v6.4Z" fill="currentColor"/>
+                </svg>
+              </button>
+              <button type="button" class="stop-button hidden" id="stop-button" title="Остановить">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>
+                </svg>
+              </button>
+            </div>
+            <div class="composer-hint">Enter — отправить · Shift+Enter — новая строка</div>
+          </form>
+        </section>
+
+        <aside class="trace-pane">
+          <div class="trace-head">
+            <div>
+              <h2>Ход работы</h2>
+              <p>размышления, инструменты и источники</p>
+            </div>
+            <span class="status-pill idle" id="trace-status">ожидание</span>
+          </div>
+          <div class="live-thought hidden" id="live-thought">
+            <div class="live-thought-head">
+              <span id="live-thought-label">Размышления ведущей модели</span>
+              <span class="live-dot"></span>
+            </div>
+            <pre id="live-thought-text"></pre>
+          </div>
+          <div class="trace" id="trace">
+            <div class="trace-empty" id="trace-empty">
+              Здесь появятся шаги агента, размышления моделей и найденные источники.
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <dialog id="settings-dialog" class="settings-dialog">
+      <form method="dialog" class="settings-card">
+        <h3>Настройки</h3>
+        <p>
+          Ключ нужен только если для API задан <code>API_AUTH_TOKEN</code>.
+          Он хранится в localStorage браузера.
+        </p>
+        <label for="api-key-input">X-API-Key</label>
+        <input id="api-key-input" type="password" autocomplete="off" placeholder="оставьте пустым, если auth выключен" />
+        <div class="settings-actions">
+          <button value="cancel" class="ghost">Отмена</button>
+          <button value="save" class="primary" id="save-key">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

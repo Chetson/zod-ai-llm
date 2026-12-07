@@ -14,13 +14,17 @@ build/chunks.jsonl
 PostgreSQL 17 + pgvector (halfvec 1024, HNSW cosine)
       │  SQLAlchemy async
       ▼
-FastAPI  /api/search  /api/stats  /api/documents
+FastAPI  /api/search  /api/stats  /api/chat/*
+      │
+      ├─ LangChain lead: hy4-flash + tool search_knowledge
+      └─ LangChain formatter: glm-5.3-flash → поток ответа в /chat
 ```
 
 - **БД:** PostgreSQL с расширением `vector`, контейнер `pgvector/pgvector:pg17`.
 - **Векторы:** `qwen3-embedding-8b`, 1024 измерения (MRL), тип `halfvec`, HNSW-индекс по косинусному расстоянию.
 - **API:** FastAPI + SQLAlchemy 2 (async, asyncpg).
 - **Индексация:** CLI `zod-kb index`; повторно отправляет в embedding API только новые или изменившиеся чанки.
+- **LLM-слой:** ведущая модель `hy4-flash` решает, когда вызвать RAG-инструмент; вторая модель `glm-5.3-flash` оформляет финальный ответ. Обе — через OpenCode Go.
 
 ## Что внутри
 
@@ -38,7 +42,8 @@ knowledge/            # 39 Markdown-документов на русском
 
 sources/               # оригинальные MDX и правила перевода
 scripts/               # fetch_sources.sh, build_manifest.py, chunk_docs.py
-app/                   # FastAPI, SQLAlchemy-модели, индексатор, CLI
+app/                   # FastAPI, SQLAlchemy, LangChain-агент, CLI
+app/static/            # веб-чат (/chat)
 docker/initdb/         # CREATE EXTENSION vector при первом старте БД
 compose.yaml           # db + api
 ```
@@ -53,6 +58,7 @@ make index       # нарезать документы и залить эмбе�
 curl localhost:8000/health
 ```
 
+- Веб-чат: <http://localhost:8000/chat> (`make chat`)
 - API: <http://localhost:8000>
 - PostgreSQL снаружи: `localhost:5433` (порт 5432 часто занят локальным Postgres; меняется через `POSTGRES_PORT`)
 - Swagger: <http://localhost:8000/docs>
@@ -66,11 +72,15 @@ curl localhost:8000/health
 
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
-| `OPENCODE_API_KEY` | — | ключ OpenCode Go для embeddings |
+| `OPENCODE_API_KEY` | — | ключ OpenCode Go для embeddings и LLM |
 | `EMBEDDING_MODEL` | `qwen3-embedding-8b` | модель эмбеддингов |
 | `EMBEDDING_DIMENSIONS` | `1024` | размерность вектора (MRL 32–4096) |
 | `EMBEDDING_BASE_URL` | `https://opencode.ai/inference/go/openai/v1` | OpenAI-совместимый endpoint |
 | `EMBEDDING_BATCH_SIZE` | `32` | размер батча при индексации |
+| `LLM_LEAD_MODEL` | `hy4-flash` | ведущая модель (дешевле всех платных с tools) |
+| `LLM_FORMATTER_MODEL` | `glm-5.3-flash` | модель-редактор финального ответа |
+| `LLM_LEAD_REASONING_EFFORT` | `high` | reasoning ведущей модели (виден в веб-чате) |
+| `LLM_AGENT_MAX_STEPS` | `3` | максимум шагов агента с инструментами |
 | `POSTGRES_PASSWORD` | `zodkb` | **смените для сервера** |
 | `API_AUTH_TOKEN` | пусто | если задан, `/api/*` требует `X-API-Key` |
 | `CORS_ORIGINS` | `*` | список origins через запятую |
@@ -111,6 +121,35 @@ docker compose run --rm api zod-kb init-db --recreate
 
 Полезные флаги: `--dry-run`, `--limit N`, `--batch-size N`, `--rebuild`, `--no-prune`, `--json`.
 
+## LLM-слой и веб-чат
+
+Откройте <http://localhost:8000/chat> после `make up` и `make index`.
+
+Как устроен ход ответа:
+
+1. **Ведущая модель** `hy4-flash` (самая дешёвая платная модель Go с поддержкой tools, $0.07/$0.281 за 1M токенов) получает системный промпт и историю диалога.
+2. Если вопрос про Zod, она вызывает инструмент `search_knowledge` — он делает embedding запроса через `qwen3-embedding-8b` и ищет в pgvector.
+3. Агент может сделать до `LLM_AGENT_MAX_STEPS` шагов и несколько поисковых запросов.
+4. Затем **вторая модель** `glm-5.3-flash` ($0.15/$0.5 за 1M) получает вопрос, выжимку и найденные фрагменты и оформляет финальный Markdown-ответ.
+5. В веб-интерфейсе потоком видны: статусы, reasoning ведущей модели и редактора, вызовы инструмента, результаты поиска, черновик исследования и финальный ответ.
+
+Стриминг работает через SSE (`POST /api/chat/stream`). События:
+
+| Событие | Содержимое |
+|---|---|
+| `status` | этап работы |
+| `thought` | reasoning-токены (`phase`: `lead` / `editor`) |
+| `draft` | черновик исследования |
+| `tool_call` | имя инструмента и аргументы |
+| `tool_result` | число найденных фрагментов и источники |
+| `research` | финальная выжимка |
+| `sources` | список источников |
+| `answer` | дельта финального ответа |
+| `done` | время, модели, usage |
+| `error` | ошибка |
+
+Модели и промпты настраиваются через `LLM_LEAD_MODEL`, `LLM_FORMATTER_MODEL` и переменные `LLM_*` в `.env`. Reasoning виден, если выбранная модель возвращает `reasoning_content`.
+
 ## API
 
 ### `POST /api/search`
@@ -138,8 +177,22 @@ curl -s localhost:8000/api/search \
 | `GET` | `/api/documents` | документы и число чанков |
 | `GET` | `/api/chunks/{id}` | конкретный чанк |
 | `GET` | `/api/categories` | список категорий |
+| `GET` | `/api/chat/config` | модели, статус ключа, число чанков |
+| `POST` | `/api/chat` | обычный (нестриминговый) ответ агента |
+| `POST` | `/api/chat/stream` | SSE-поток шагов и ответа |
 
-Если задан `API_AUTH_TOKEN`, добавляйте заголовок `X-API-Key: ...`.
+Пример нестримингового вызова:
+
+```sh
+curl -s localhost:8000/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Чем safeParse отличается от parse?"}]}' \
+  | python3 -m json.tool
+```
+
+Если задан `API_AUTH_TOKEN`, добавляйте заголовок `X-API-Key: ...` (в веб-чате ключ вводится в настройках).
+
+Для многошагового диалога передавайте стабильный `session_id` в теле `ChatRequest` — он уходит в OpenCode Go как `x-opencode-session`. Веб-чат делает это автоматически.
 
 ## Локальная разработка
 

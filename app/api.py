@@ -1,17 +1,28 @@
 from __future__ import annotations
 
+import json
 from dataclasses import asdict
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.chat import (
+    ChatError,
+    chat_config,
+    complete_chat,
+    stream_chat_events,
+)
 from app.config import settings
 from app.db import get_session
 from app.embeddings import EmbeddingClient, EmbeddingError
 from app.models import Chunk
 from app.schemas import (
+    ChatConfigResponse,
+    ChatRequest,
+    ChatResponse,
     ChunkDetail,
     DocumentSummaryModel,
     SearchRequest,
@@ -117,3 +128,45 @@ async def get_categories(
         )
     ).all()
     return [row[0] for row in rows]
+
+
+def _sse(event: dict[str, object]) -> str:
+    return (
+        f"event: {event['event']}\n"
+        f"data: {json.dumps(event['data'], ensure_ascii=False)}\n\n"
+    )
+
+
+@router.post("/chat/stream")
+async def chat_stream(
+    payload: ChatRequest,
+    request: Request,
+) -> StreamingResponse:
+    async def generate():
+        async for event in stream_chat_events(payload):
+            if await request.is_disconnected():
+                break
+            yield _sse(event)
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.post("/chat", response_model=ChatResponse)
+async def chat(payload: ChatRequest) -> ChatResponse:
+    try:
+        return await complete_chat(payload)
+    except ChatError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.get("/chat/config", response_model=ChatConfigResponse)
+async def get_chat_config() -> ChatConfigResponse:
+    return await chat_config()

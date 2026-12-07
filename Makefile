@@ -13,6 +13,7 @@ help:
 	@echo "make index     — пересобрать чанки и обновить изменившиеся векторы"
 	@echo "make stats     — статистика базы"
 	@echo "make search q='...' — поиск из CLI"
+	@echo "make chat      — открыть веб-чат"
 	@echo "make psql      — psql внутри контейнера"
 	@echo "make api-dev   — локальный uvicorn (нужен venv)"
 	@echo "make install   — создать .venv и установить зависимости"
@@ -53,6 +54,9 @@ stats:
 search:
 	@test -n "$(q)" || (echo "Укажите запрос: make search q='...'" && exit 1)
 	$(COMPOSE) run --rm api zod-kb search "$(q)" --limit $(or $(limit),10)
+
+chat:
+	@open http://localhost:8000/chat 2>/dev/null || echo "Откройте http://localhost:8000/chat"
 
 chunk:
 	python3 scripts/chunk_docs.py --max-chars $(or $(max_chars),1500) --overlap $(or $(overlap),150)

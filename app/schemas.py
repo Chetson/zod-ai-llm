@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -73,3 +74,47 @@ class HealthResponse(BaseModel):
     embedding_model: str
     indexed_model: str | None
     model_matches: bool
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=20000)
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+    session_id: str | None = Field(default=None, max_length=128)
+
+
+class ChatSource(BaseModel):
+    id: str
+    title: str
+    section: str
+    category: str
+    source: str
+    document_path: str
+    similarity: float | None = None
+
+
+class ChatUsage(BaseModel):
+    input_tokens: int = 0
+    output_tokens: int = 0
+    total_tokens: int = 0
+
+
+class ChatResponse(BaseModel):
+    answer: str
+    research: str
+    sources: list[ChatSource]
+    lead_model: str
+    formatter_model: str
+    elapsed_ms: int
+    used_tool: bool
+    usage: ChatUsage
+
+
+class ChatConfigResponse(BaseModel):
+    lead_model: str
+    formatter_model: str
+    configured: bool
+    chunks: int

@@ -47,6 +47,24 @@ class Settings(BaseSettings):
     api_auth_token: str | None = None
     cors_origins: str = "*"
 
+    # LLM-слой (OpenCode Go, OpenAI-compatible API)
+    llm_base_url: str = "https://opencode.ai/inference/go/openai/v1"
+    llm_api_key: str | None = None
+    llm_lead_model: str = "hy4-flash"
+    llm_formatter_model: str = "glm-5.3-flash"
+    llm_lead_reasoning_effort: str | None = "high"
+    llm_formatter_reasoning_effort: str | None = None
+    llm_temperature: float = 0.2
+    llm_max_output_tokens: int = 4096
+    llm_agent_max_steps: int = 3
+    llm_history_messages: int = 8
+    llm_request_timeout_seconds: float = 120.0
+
+    @property
+    def resolved_llm_api_key(self) -> str | None:
+        key = self.llm_api_key or self.opencode_api_key
+        return key.strip() if key and key.strip() else None
+
     @property
     def resolved_embedding_api_key(self) -> str | None:
         key = self.embedding_api_key or self.opencode_api_key
