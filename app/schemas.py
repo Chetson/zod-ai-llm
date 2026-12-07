@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SearchRequest(BaseModel):
@@ -74,6 +74,7 @@ class HealthResponse(BaseModel):
     embedding_model: str
     indexed_model: str | None
     model_matches: bool
+    redis: str = "ok"
 
 
 class ChatMessage(BaseModel):
@@ -82,8 +83,15 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+    messages: list[ChatMessage] = Field(default_factory=list, max_length=40)
+    message: str | None = Field(default=None, min_length=1, max_length=20000)
     session_id: str | None = Field(default=None, max_length=128)
+
+    @model_validator(mode="after")
+    def validate_payload(self) -> ChatRequest:
+        if not self.message and not self.messages:
+            raise ValueError("Нужно передать message или messages")
+        return self
 
 
 class ChatSource(BaseModel):
@@ -114,6 +122,7 @@ class EvalResult(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    session_id: str
     answer: str
     research: str
     sources: list[ChatSource]
@@ -125,6 +134,24 @@ class ChatResponse(BaseModel):
     evaluation: EvalResult | None = None
 
 
+class SessionMessage(BaseModel):
+    role: str
+    content: str
+    created_at: str
+    sources: list[ChatSource] = Field(default_factory=list)
+    evaluation: EvalResult | None = None
+    used_tool: bool = False
+
+
+class ChatSessionResponse(BaseModel):
+    session_id: str
+    title: str
+    summary: str
+    created_at: str
+    updated_at: str
+    messages: list[SessionMessage]
+
+
 class ChatConfigResponse(BaseModel):
     lead_model: str
     formatter_model: str
@@ -132,3 +159,5 @@ class ChatConfigResponse(BaseModel):
     eval_enabled: bool
     configured: bool
     chunks: int
+    memory_backend: str
+    session_ttl_seconds: int

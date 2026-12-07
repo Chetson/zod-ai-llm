@@ -21,12 +21,39 @@ services:
       start_period: 5s
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: zod-kb-redis
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - allkeys-lru
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
   api:
     build:
       context: .
     container_name: zod-kb-api
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-zodkb}:${POSTGRES_PASSWORD:-zodkb}@db:5432/${POSTGRES_DB:-zodkb}
+      REDIS_URL: redis://redis:6379/0
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-604800}
+      SESSION_MAX_MESSAGES: ${SESSION_MAX_MESSAGES:-200}
+      SESSION_SUMMARY_TRIGGER: ${SESSION_SUMMARY_TRIGGER:-12}
+      SESSION_KEEP_RECENT: ${SESSION_KEEP_RECENT:-8}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen3-embedding-8b}
       EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
@@ -45,6 +72,8 @@ services:
       LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-4096}
       LLM_AGENT_MAX_STEPS: ${LLM_AGENT_MAX_STEPS:-3}
       LLM_HISTORY_MESSAGES: ${LLM_HISTORY_MESSAGES:-8}
+      LLM_SUMMARY_MODEL: ${LLM_SUMMARY_MODEL:-hy4-flash}
+      LLM_SUMMARY_REASONING_EFFORT: ${LLM_SUMMARY_REASONING_EFFORT:-none}
       EVAL_ENABLED: ${EVAL_ENABLED:-true}
       EVAL_MODEL: ${EVAL_MODEL:-gpt-6-luna}
       EVAL_MIN_CONFIDENCE: ${EVAL_MIN_CONFIDENCE:-0.65}
@@ -60,7 +89,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
   pgdata:
+  redisdata:

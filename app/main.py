@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import router
 from app.config import settings
 from app.db import SessionFactory, engine
+from app.memory import session_store
 from app.schema import ensure_schema, get_meta
 from app.schemas import HealthResponse
 from app.search import chunk_count
@@ -26,7 +27,12 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     logger.info("Инициализация схемы pgvector")
     await ensure_schema()
+    try:
+        await session_store.ping()
+    except Exception:
+        logger.exception("Redis недоступен на старте")
     yield
+    await session_store.aclose()
     await engine.dispose()
 
 
@@ -47,6 +53,7 @@ app.add_middleware(
     allow_credentials=origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Session-ID"],
 )
 
 app.include_router(router)
@@ -77,12 +84,22 @@ async def health() -> HealthResponse:
             chunks = await chunk_count(session)
             indexed_model = await get_meta(session, "embedding_model")
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"База недоступна: {exc}") from exc
+        raise HTTPException(status_code=503, detail="База недоступна") from exc
+
+    try:
+        redis_ok = await session_store.ping()
+    except Exception:  # noqa: BLE001
+        redis_ok = False
+
+    status = "ok" if chunks else "empty"
+    if not redis_ok:
+        status = "degraded"
 
     return HealthResponse(
-        status="ok" if chunks else "empty",
+        status=status,
         chunks=chunks,
         embedding_model=settings.embedding_model,
         indexed_model=indexed_model,
         model_matches=indexed_model in (None, settings.embedding_model),
+        redis="ok" if redis_ok else "error",
     )

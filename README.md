@@ -16,14 +16,16 @@ PostgreSQL 17 + pgvector (halfvec 1024, HNSW cosine)
       ▼
 FastAPI  /api/search  /api/stats  /api/chat/*
       │
+      ├─ Redis 7: история сессии, summary, TTL, lock
       ├─ LangChain lead: hy4-flash + tool search_knowledge
       ├─ LangChain formatter: glm-5.3-flash
       └─ LangChain eval: gpt-6-luna (только для RAG-ответов) → /chat
 ```
 
 - **БД:** PostgreSQL с расширением `vector`, контейнер `pgvector/pgvector:pg17`.
-- **Векторы:** `qwen3-embedding-8b`, 1024 измерения (MRL), тип `halfvec`, HNSW-индекс по косинусному расстоянию.
-- **API:** FastAPI + SQLAlchemy 2 (async, asyncpg).
+- **Векторы:** `qwen3-embedding-8b`, 1024 измерения (MRL), `halfvec`, HNSW cosine.
+- **Память диалогов:** Redis 7 (`zod-kb-redis`) — история сессии, summary старых сообщений, TTL и распределённые lock'и.
+- **API:** FastAPI + SQLAlchemy 2 (async, asyncpg) + redis.asyncio.
 - **Индексация:** CLI `zod-kb index`; повторно отправляет в embedding API только новые или изменившиеся чанки.
 - **LLM-слой:** ведущая модель `hy4-flash` решает, когда вызвать RAG-инструмент; `glm-5.3-flash` оформляет ответ; `gpt-6-luna` проверяет RAG-ответ на выдумки. Все — через OpenCode Go.
 
@@ -46,7 +48,7 @@ scripts/               # fetch_sources.sh, build_manifest.py, chunk_docs.py
 app/                   # FastAPI, SQLAlchemy, LangChain-агент, CLI
 app/static/            # веб-чат (/chat)
 docker/initdb/         # CREATE EXTENSION vector при первом старте БД
-compose.yaml           # db + api
+compose.yaml           # db + redis + api
 ```
 
 ## Быстрый старт (Docker)
@@ -66,7 +68,7 @@ curl localhost:8000/health
 
 > После изменения `.env` пересоздайте API, чтобы контейнер получил новые переменные:
 > `docker compose up -d --force-recreate api`.
-- Если нужен только контейнер БД: `make db`
+- Если нужен только контейнер БД: `make db`, только Redis — `make redis`.
 - Схема создаётся автоматически при старте API; вручную — `make init`.
 
 ### Переменные окружения
@@ -86,6 +88,12 @@ curl localhost:8000/health
 | `LLM_LEAD_REASONING_EFFORT` | `high` | reasoning ведущей модели (виден в веб-чате) |
 | `LLM_AGENT_MAX_STEPS` | `3` | максимум шагов агента с инструментами |
 | `POSTGRES_PASSWORD` | `zodkb` | **смените для сервера** |
+| `REDIS_URL` | `redis://localhost:6380/0` | Redis для памяти сессий |
+| `SESSION_TTL_SECONDS` | `604800` | TTL сессии (7 дней) |
+| `SESSION_MAX_MESSAGES` | `200` | жёсткий предел сообщений в Redis |
+| `SESSION_SUMMARY_TRIGGER` | `12` | после скольких сообщений сжимать историю |
+| `SESSION_KEEP_RECENT` | `8` | сколько последних сообщений оставлять после summary |
+| `LLM_SUMMARY_MODEL` | `hy4-flash` | модель для сжатия истории |
 | `API_AUTH_TOKEN` | пусто | если задан, `/api/*` требует `X-API-Key` |
 | `CORS_ORIGINS` | `*` | список origins через запятую |
 
@@ -145,6 +153,7 @@ Eval считается пройденным, если `grounded=true`, `confide
 
 | Событие | Содержимое |
 |---|---|
+| `session` | `session_id` и заголовок сессии |
 | `status` | этап работы |
 | `thought` | reasoning-токены (`phase`: `lead` / `editor`) |
 | `draft` | черновик исследования |
@@ -158,6 +167,30 @@ Eval считается пройденным, если `grounded=true`, `confide
 | `error` | ошибка |
 
 Модели и промпты настраиваются через `LLM_LEAD_MODEL`, `LLM_FORMATTER_MODEL`, `EVAL_MODEL` и переменные `LLM_*` / `EVAL_*` в `.env`. Reasoning виден, если выбранная модель возвращает `reasoning_content`.
+
+## Память диалога (Redis)
+
+История хранится на сервере, клиент больше не обязан присылать всю переписку.
+
+- `POST /api/chat` и `POST /api/chat/stream` принимают `{ "session_id": "...", "message": "..." }`.
+- Если `session_id` нет, сервер создаёт новый; ID возвращается в заголовке `X-Session-ID` и в событии `session`.
+- Сообщения хранятся в Redis-списке, метаданные и summary — в hash; TTL обновляется при каждом обращении.
+- После `SESSION_SUMMARY_TRIGGER` сообщений старые сжимаются моделью `hy4-flash` в summary, а в Redis остаются последние `SESSION_KEEP_RECENT`.
+- Для одной сессии используется распределённый lock, чтобы параллельные запросы не перезаписали историю.
+- Веб-чат сохраняет `session_id` в `localStorage` и в URL (`?session=...`), при перезагрузке восстанавливает историю через `GET /api/chat/session/{id}`.
+- Кнопка «Новый чат» создаёт новую сессию; текущая удаляется из Redis.
+
+Старый stateless-формат с массивом `messages` поддерживается: при первом запросе он переносится в Redis, дальше используется серверная история.
+
+Пример:
+
+```sh
+curl -s localhost:8000/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"session_id":"my-session-123","message":"Чем safeParse отличается от parse?"}'
+```
+
+`GET /api/chat/session/{id}` возвращает историю, summary и метаданные; `DELETE /api/chat/session/{id}` очищает сессию.
 
 ## API
 
@@ -186,9 +219,11 @@ curl -s localhost:8000/api/search \
 | `GET` | `/api/documents` | документы и число чанков |
 | `GET` | `/api/chunks/{id}` | конкретный чанк |
 | `GET` | `/api/categories` | список категорий |
-| `GET` | `/api/chat/config` | модели, статус ключа, число чанков |
+| `GET` | `/api/chat/config` | модели, статус ключа, число чанков, память |
 | `POST` | `/api/chat` | обычный (нестриминговый) ответ агента |
 | `POST` | `/api/chat/stream` | SSE-поток шагов и ответа |
+| `GET` | `/api/chat/session/{id}` | история и summary сессии |
+| `DELETE` | `/api/chat/session/{id}` | удалить сессию из Redis |
 
 Пример нестримингового вызова:
 
@@ -211,6 +246,7 @@ curl -s localhost:8000/api/chat \
 make env
 make install          # .venv + зависимости
 make db               # PostgreSQL в Docker
+make redis            # Redis в Docker
 .venv/bin/zod-kb init-db
 .venv/bin/zod-kb index --refresh
 make api-dev          # uvicorn --reload на 127.0.0.1:8000
@@ -234,8 +270,9 @@ HNSW-индекс: `ix_chunks_embedding_hnsw` (`halfvec_cosine_ops`).
 ## Продакшен
 
 - Смените `POSTGRES_PASSWORD` и задайте `API_AUTH_TOKEN`.
-- Не публикуйте порт 5432 наружу; API ставьте за reverse proxy с TLS.
-- Храните volume `pgdata` на постоянном диске и делайте бэкапы.
+- Не публикуйте порты 5432/6380 наружу; API ставьте за reverse proxy с TLS.
+- Храните volumes `pgdata` и `redisdata` на постоянном диске и делайте бэкапы.
+- Для продакшена Redis лучше вынести в managed-сервис; TTL и лимит памяти уже настроены.
 - Для обновления базы после изменения документации: `make index` (или `zod-kb index --refresh` в контейнере).
 - При смене размерности эмбеддингов: `zod-kb init-db --recreate && zod-kb index --rebuild`.
 

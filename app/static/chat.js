@@ -15,6 +15,8 @@
     liveThought: document.getElementById("live-thought"),
     liveThoughtLabel: document.getElementById("live-thought-label"),
     liveThoughtText: document.getElementById("live-thought-text"),
+    sessionTitle: document.getElementById("session-title"),
+    newChat: document.getElementById("new-chat"),
     banner: document.getElementById("banner"),
     chips: document.getElementById("model-chips"),
     settingsButton: document.getElementById("settings-button"),
@@ -34,15 +36,23 @@
     evaluation: null,
     liveThoughtPhase: "",
     liveThoughtText: "",
+    sessionTitle: "Новый диалог",
   };
 
+  const STORAGE_KEY = "zod-kb-api-key";
+  const SESSION_KEY = "zod-kb-session-id";
+
+  const newSessionId = () =>
+    window.crypto?.randomUUID?.() ||
+    `session-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
   if (!state.sessionId) {
-    state.sessionId =
-      window.crypto?.randomUUID?.() ||
-      `session-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const fromUrl = new URLSearchParams(window.location.search).get("session");
+    const stored = localStorage.getItem(SESSION_KEY);
+    state.sessionId = fromUrl || stored || newSessionId();
+    localStorage.setItem(SESSION_KEY, state.sessionId);
   }
 
-  const STORAGE_KEY = "zod-kb-api-key";
   const authHeader = () => {
     const key = localStorage.getItem(STORAGE_KEY);
     return key ? { "X-API-Key": key } : {};
@@ -103,7 +113,7 @@
     els.banner.classList.toggle("hidden", !text);
   }
 
-  function addMessage(role, text = "") {
+  function addMessage(role, text = "", scroll = true) {
     const wrapper = document.createElement("div");
     wrapper.className = `msg ${role}`;
 
@@ -131,8 +141,113 @@
     body.append(label, bubble);
     wrapper.append(avatar, body);
     els.messages.append(wrapper);
-    scrollChat();
+    if (scroll) scrollChat();
     return bubble;
+  }
+
+  function renderStoredSources(bubble, sources) {
+    if (!Array.isArray(sources) || !sources.length) return;
+    const body = bubble.closest(".msg-body");
+    if (!body || body.querySelector(".msg-sources")) return;
+    const wrap = document.createElement("div");
+    wrap.className = "msg-sources";
+    sources.slice(0, 4).forEach((source) => {
+      const link = document.createElement("a");
+      link.href = source.source || "#";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = source.title || "Источник";
+      link.title = source.section || source.document_path || "";
+      wrap.append(link);
+    });
+    body.append(wrap);
+  }
+
+  function updateSessionUi() {
+    if (els.sessionTitle) {
+      els.sessionTitle.textContent = state.sessionTitle || "Новый диалог";
+      els.sessionTitle.title = state.sessionId || "";
+    }
+  }
+
+  function saveSession(sessionId, title) {
+    if (sessionId) state.sessionId = sessionId;
+    if (title) state.sessionTitle = title;
+    localStorage.setItem(SESSION_KEY, state.sessionId);
+    updateSessionUi();
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("session", state.sessionId);
+      window.history.replaceState({}, "", url);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function loadSession() {
+    if (!state.sessionId) return;
+    try {
+      const response = await fetch(
+        `/api/chat/session/${encodeURIComponent(state.sessionId)}`,
+        { headers: authHeader() },
+      );
+      if (response.status === 404) {
+        return;
+      }
+      if (response.status === 401) {
+        showBanner("API требует ключ. Откройте настройки и укажите X-API-Key.");
+        return;
+      }
+      if (!response.ok) return;
+      const session = await response.json();
+      saveSession(session.session_id, session.title);
+      if (!session.messages?.length) return;
+
+      els.welcome?.classList.add("hidden");
+      els.messages.innerHTML = "";
+      state.messages = [];
+      session.messages.forEach((message) => {
+        if (message.role === "user") {
+          addMessage("user", message.content, false);
+        } else {
+          const bubble = addMessage("assistant", "", false);
+          bubble.classList.add("markdown", "answer");
+          bubble.innerHTML = renderMarkdown(message.content || "");
+          if (message.evaluation) renderEval(bubble, message.evaluation);
+          renderStoredSources(bubble, message.sources || []);
+        }
+        state.messages.push(message);
+      });
+      scrollChat();
+    } catch (error) {
+      console.warn("session restore failed", error);
+    }
+  }
+
+  function resetChat() {
+    if (state.streaming) state.controller?.abort();
+    const oldSession = state.sessionId;
+    if (oldSession) {
+      fetch(`/api/chat/session/${encodeURIComponent(oldSession)}`, {
+        method: "DELETE",
+        headers: authHeader(),
+      }).catch(() => {});
+    }
+    state.sessionId = newSessionId();
+    state.sessionTitle = "Новый диалог";
+    state.messages = [];
+    state.assistantText = "";
+    state.sources = [];
+    state.evaluation = null;
+    saveSession(state.sessionId, state.sessionTitle);
+    els.messages.innerHTML = "";
+    els.welcome?.classList.remove("hidden");
+    els.trace.innerHTML =
+      '<div class="trace-empty">Здесь появятся шаги агента, размышления моделей и найденные источники.</div>';
+    resetLiveThought();
+    setStatus("ожидание", "idle");
+    els.input.value = "";
+    els.input.focus();
   }
 
   function setTyping(bubble) {
@@ -314,6 +429,10 @@
 
     const handle = (name, data) => {
       switch (name) {
+        case "session": {
+          saveSession(data.session_id, data.title);
+          break;
+        }
         case "status": {
           setStatus(data.message || "работаю", "working");
           traceItem(turn, "status", "Шаг", data.message || "");
@@ -365,6 +484,7 @@
           break;
         }
         case "sources": {
+          state.sources = data.items || [];
           addSourceList(turn, data.items || []);
           break;
         }
@@ -409,6 +529,7 @@
             `готово · ${(Number(data.elapsed_ms || 0) / 1000).toFixed(1)} с`,
             "done",
           );
+          if (data.session_id) saveSession(data.session_id);
           const usage = data.usage || {};
           const usageText =
             usage.total_tokens != null
@@ -418,6 +539,10 @@
           if (data.evaluation) {
             state.evaluation = data.evaluation;
             renderEval(bubble, data.evaluation);
+          }
+          if (data.sources?.length) {
+            state.sources = data.sources;
+            renderStoredSources(bubble, data.sources);
           }
           if (!state.assistantText && data.sources?.length) {
             addSourceList(turn, data.sources);
@@ -513,9 +638,12 @@
           "Content-Type": "application/json",
           ...authHeader(),
         },
-        body: JSON.stringify({ messages: state.messages, session_id: state.sessionId }),
+        body: JSON.stringify({ session_id: state.sessionId, message: text }),
         signal: state.controller.signal,
       });
+
+      const responseSession = response.headers.get("X-Session-ID");
+      if (responseSession) saveSession(responseSession);
 
       if (!response.ok) {
         let detail = `HTTP ${response.status}`;
@@ -532,12 +660,22 @@
       if (!state.assistantText) {
         throw new Error("Модель не вернула текст ответа.");
       }
-      state.messages.push({ role: "assistant", content: state.assistantText });
+      state.messages.push({
+        role: "assistant",
+        content: state.assistantText,
+        sources: state.sources,
+        evaluation: state.evaluation,
+      });
     } catch (error) {
       if (error.name === "AbortError") {
         setStatus("остановлено", "idle");
         if (state.assistantText) {
-          state.messages.push({ role: "assistant", content: state.assistantText });
+          state.messages.push({
+            role: "assistant",
+            content: state.assistantText,
+            sources: state.sources,
+            evaluation: state.evaluation,
+          });
         }
       } else {
         setStatus("ошибка", "error");
@@ -621,13 +759,18 @@
     els.settingsDialog.showModal();
   });
 
+  els.newChat.addEventListener("click", resetChat);
+
   els.settingsDialog.addEventListener("close", () => {
     if (els.settingsDialog.returnValue !== "save") return;
     const key = els.apiKeyInput.value.trim();
     if (key) localStorage.setItem(STORAGE_KEY, key);
     else localStorage.removeItem(STORAGE_KEY);
     loadConfig();
+    loadSession();
   });
 
+  updateSessionUi();
   loadConfig();
+  loadSession();
 })();

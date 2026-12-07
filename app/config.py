@@ -60,6 +60,16 @@ class Settings(BaseSettings):
     llm_history_messages: int = 8
     llm_request_timeout_seconds: float = 120.0
 
+    # Redis: сессии и память диалогов
+    redis_url: str = "redis://localhost:6380/0"
+    session_ttl_seconds: int = 7 * 24 * 3600
+    session_max_messages: int = 200
+    session_summary_trigger: int = 12
+    session_keep_recent: int = 8
+    llm_summary_model: str = "hy4-flash"
+    llm_summary_reasoning_effort: str | None = "none"
+    llm_summary_max_output_tokens: int = 600
+
     # Eval-слой: проверка RAG-ответов на выдумки
     eval_enabled: bool = True
     eval_model: str = "gpt-6-luna"

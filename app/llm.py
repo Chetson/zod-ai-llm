@@ -66,18 +66,31 @@ def _base_kwargs(config: Settings, *, role: str, session_id: str) -> dict[str, A
         "lead": config.llm_lead_model,
         "formatter": config.llm_formatter_model,
         "eval": config.eval_model,
+        "summary": config.llm_summary_model,
     }
     is_eval = role == "eval"
+    is_summary = role == "summary"
+    non_streaming = is_eval or is_summary
     kwargs: dict[str, Any] = {
         "model": models[role],
         "base_url": config.llm_base_url,
         "api_key": _require_api_key(config),
-        "temperature": config.eval_temperature if is_eval else config.llm_temperature,
-        "max_completion_tokens": (
-            config.eval_max_output_tokens if is_eval else config.llm_max_output_tokens
+        "temperature": (
+            config.eval_temperature
+            if is_eval
+            else (0.2 if is_summary else config.llm_temperature)
         ),
-        "streaming": not is_eval,
-        "stream_usage": not is_eval,
+        "max_completion_tokens": (
+            config.eval_max_output_tokens
+            if is_eval
+            else (
+                config.llm_summary_max_output_tokens
+                if is_summary
+                else config.llm_max_output_tokens
+            )
+        ),
+        "streaming": not non_streaming,
+        "stream_usage": not non_streaming,
         "timeout": config.llm_request_timeout_seconds,
         "max_retries": 2,
         "default_headers": {"x-opencode-session": session_id},
@@ -85,6 +98,10 @@ def _base_kwargs(config: Settings, *, role: str, session_id: str) -> dict[str, A
     if is_eval:
         if config.eval_reasoning_effort:
             kwargs["reasoning_effort"] = config.eval_reasoning_effort
+        return kwargs
+    if is_summary:
+        if config.llm_summary_reasoning_effort:
+            kwargs["reasoning_effort"] = config.llm_summary_reasoning_effort
         return kwargs
     effort = (
         config.llm_lead_reasoning_effort
@@ -109,6 +126,12 @@ def build_formatter_model(config: Settings = settings, *, session_id: str) -> Ch
 def build_eval_model(config: Settings = settings, *, session_id: str) -> ChatOpenAI:
     return ReasoningChatOpenAI(
         **_base_kwargs(config, role="eval", session_id=session_id)
+    )
+
+
+def build_summary_model(config: Settings = settings, *, session_id: str) -> ChatOpenAI:
+    return ReasoningChatOpenAI(
+        **_base_kwargs(config, role="summary", session_id=session_id)
     )
 
 

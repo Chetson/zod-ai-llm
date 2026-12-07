@@ -1,14 +1,15 @@
 SHELL := /bin/bash
 COMPOSE ?= docker compose
 
-.PHONY: help env db up down reset logs psql init index stats search api-dev install test chunk
+.PHONY: help env db redis up down reset logs psql init index stats search chat api-dev install test chunk
 
 help:
 	@echo "make env       — создать .env из .env.example"
-	@echo "make db        — поднять только PostgreSQL/pgvector"
-	@echo "make up        — собрать и запустить db + api"
+	@echo "make db        — поднять PostgreSQL/pgvector"
+	@echo "make redis     — поднять Redis"
+	@echo "make up        — собрать и запустить db + redis + api"
 	@echo "make down      — остановить контейнеры"
-	@echo "make reset     — остановить и удалить volume с векторами"
+	@echo "make reset     — остановить и удалить volumes PostgreSQL и Redis"
 	@echo "make init      — создать таблицы и HNSW-индекс"
 	@echo "make index     — пересобрать чанки и обновить изменившиеся векторы"
 	@echo "make stats     — статистика базы"
@@ -26,6 +27,9 @@ env:
 
 db:
 	$(COMPOSE) up -d db
+
+redis:
+	$(COMPOSE) up -d redis
 
 up:
 	$(COMPOSE) up -d --build

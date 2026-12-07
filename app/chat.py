@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -26,6 +27,13 @@ from app.llm import (
     message_text,
     message_usage,
 )
+from app.memory import (
+    SessionState,
+    StoredMessage,
+    session_store,
+    summarize_with_llm,
+    title_from_text,
+)
 from app.prompts import (
     FORMATTER_SYSTEM_PROMPT,
     LEAD_SYSTEM_PROMPT,
@@ -34,7 +42,6 @@ from app.prompts import (
 )
 from app.schemas import (
     ChatConfigResponse,
-    ChatMessage,
     ChatRequest,
     ChatResponse,
     ChatSource,
@@ -45,6 +52,8 @@ from app.search import chunk_count
 from app.tools import search_knowledge
 
 logger = logging.getLogger(__name__)
+
+SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
 
 
 class ChatError(RuntimeError):
@@ -74,10 +83,32 @@ def _source_meta(source: dict[str, object]) -> dict[str, object]:
     }
 
 
-def _history(messages: list[ChatMessage]) -> list[Any]:
-    trimmed = messages[-max(1, settings.llm_history_messages) :]
+def resolve_session_id(raw: str | None) -> str:
+    if raw and SESSION_ID_RE.fullmatch(raw):
+        return raw
+    return uuid.uuid4().hex
+
+
+def _extract_question(request: ChatRequest) -> str:
+    if request.message:
+        return request.message.strip()
+    user_messages = [message for message in request.messages if message.role == "user"]
+    if not user_messages:
+        raise ChatError("В запросе нет сообщения пользователя")
+    return user_messages[-1].content.strip()
+
+
+def _seed_messages(request: ChatRequest, question: str) -> list[tuple[str, str]]:
+    """Поддерживает старый stateless-формат: переносит присланную историю в Redis."""
+    seeds = [(message.role, message.content) for message in request.messages]
+    if seeds and seeds[-1][0] == "user" and seeds[-1][1].strip() == question:
+        seeds = seeds[:-1]
+    return seeds
+
+
+def _to_lc_history(messages: list[StoredMessage]) -> list[Any]:
     result: list[Any] = []
-    for message in trimmed:
+    for message in messages:
         if message.role == "user":
             result.append(HumanMessage(content=message.content))
         else:
@@ -85,19 +116,39 @@ def _history(messages: list[ChatMessage]) -> list[Any]:
     return result
 
 
+def _history_dicts(messages: list[StoredMessage]) -> list[dict[str, str]]:
+    return [
+        {"role": message.role, "content": message.content}
+        for message in messages
+    ]
+
+
+async def _ensure_session(
+    request: ChatRequest,
+    session_id: str,
+    question: str,
+) -> SessionState:
+    state = await session_store.get_session(session_id)
+    if state is not None:
+        return state
+
+    title = title_from_text(question or "Новый диалог")
+    state = await session_store.create(session_id, title=title)
+    for role, content in _seed_messages(request, question):
+        await session_store.append_message(session_id, role, content)
+    state.messages = await session_store.get_messages(session_id)
+    return state
+
+
 async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, Any]]:
     started = time.monotonic()
-    messages = request.messages
-    if not messages or messages[-1].role != "user":
-        yield {
-            "event": "error",
-            "data": {"message": "Последнее сообщение должно быть от пользователя."},
-        }
+    try:
+        question = _extract_question(request)
+    except ChatError as exc:
+        yield {"event": "error", "data": {"message": str(exc)}}
         return
 
-    question = messages[-1].content
-    history_for_formatter = [m.model_dump() for m in messages[:-1]][-6:]
-    session_id = request.session_id or str(uuid.uuid4())
+    session_id = resolve_session_id(request.session_id)
 
     if not settings.resolved_llm_api_key:
         yield {
@@ -116,7 +167,10 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
             total_chunks = await chunk_count(session)
     except Exception as exc:
         logger.exception("chat: database unavailable")
-        yield {"event": "error", "data": {"message": f"База знаний недоступна: {exc}"}}
+        yield {
+            "event": "error",
+            "data": {"message": "База знаний недоступна. Проверьте PostgreSQL."},
+        }
         return
 
     if total_chunks == 0:
@@ -131,6 +185,34 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
         }
         return
 
+    try:
+        state = await _ensure_session(request, session_id, question)
+        yield {
+            "event": "session",
+            "data": {
+                "session_id": session_id,
+                "title": state.title,
+            },
+        }
+
+        if await session_store.count(session_id) > settings.session_summary_trigger:
+            yield _status("Сжимаю историю диалога…", "memory")
+        summary = await session_store.summarize_if_needed(
+            session_id, summarize_with_llm
+        )
+        await session_store.append_message(session_id, "user", question)
+        stored_messages = await session_store.get_messages(
+            session_id, limit=settings.llm_history_messages
+        )
+    except Exception as exc:
+        logger.exception("chat: session store failed")
+        yield {
+            "event": "error",
+            "data": {"message": "Хранилище сессий недоступно. Проверьте Redis."},
+        }
+        return
+
+    history_for_formatter = _history_dicts(stored_messages[:-1])[-6:]
     yield _status("Проверяю базу знаний…", "start")
 
     usage_total: dict[str, int] = {}
@@ -144,8 +226,17 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
         lead_with_tools = lead_model.bind_tools([search_knowledge])
         conversation: list[Any] = [
             SystemMessage(content=LEAD_SYSTEM_PROMPT.format(today=today_iso())),
-            *_history(messages),
         ]
+        if summary:
+            conversation.append(
+                SystemMessage(
+                    content=(
+                        "Сжатое содержание предыдущего диалога "
+                        "(используй как контекст):\n" + summary
+                    )
+                )
+            )
+        conversation.extend(_to_lc_history(stored_messages))
 
         max_steps = max(1, settings.llm_agent_max_steps)
         for step in range(max_steps):
@@ -283,6 +374,7 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
             history=history_for_formatter,
             research=research_text,
             sources=sources,
+            summary=summary,
         )
         formatter_messages = [
             SystemMessage(content=FORMATTER_SYSTEM_PROMPT),
@@ -321,9 +413,25 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
             )
             yield {"event": "eval", "data": evaluation.model_dump()}
 
+        memory_saved = True
+        try:
+            await session_store.append_message(
+                session_id,
+                "assistant",
+                answer_text,
+                sources=[_source_meta(source) for source in sources],
+                evaluation=evaluation.model_dump() if evaluation else None,
+                used_tool=used_tool,
+            )
+        except Exception:
+            logger.exception("chat: failed to save assistant message")
+            memory_saved = False
+            yield _status("Не удалось сохранить ответ в памяти сессии", "memory")
+
         yield {
             "event": "done",
             "data": {
+                "session_id": session_id,
                 "lead_model": settings.llm_lead_model,
                 "formatter_model": settings.llm_formatter_model,
                 "eval_model": settings.eval_model,
@@ -332,6 +440,7 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
                 "sources": [_source_meta(source) for source in sources],
                 "usage": usage_total,
                 "evaluation": evaluation.model_dump() if evaluation else None,
+                "memory_saved": memory_saved,
             },
         }
     except asyncio.CancelledError:
@@ -352,11 +461,14 @@ async def complete_chat(request: ChatRequest) -> ChatResponse:
     sources: list[dict[str, object]] = []
     done: dict[str, Any] = {}
     evaluation: dict[str, Any] | None = None
+    session_id = resolve_session_id(request.session_id)
 
     async for event in stream_chat_events(request):
         name = event["event"]
         data = event["data"]
-        if name == "answer":
+        if name == "session":
+            session_id = str(data.get("session_id") or session_id)
+        elif name == "answer":
             answer_parts.append(str(data.get("delta", "")))
         elif name == "research":
             research = str(data.get("text", ""))
@@ -366,11 +478,13 @@ async def complete_chat(request: ChatRequest) -> ChatResponse:
             evaluation = dict(data)
         elif name == "done":
             done = data
+            session_id = str(data.get("session_id") or session_id)
             evaluation = data.get("evaluation") or evaluation
         elif name == "error":
             raise ChatError(str(data.get("message", "Неизвестная ошибка LLM")))
 
     return ChatResponse(
+        session_id=session_id,
         answer="".join(answer_parts),
         research=research,
         sources=[ChatSource(**source) for source in sources],
@@ -396,4 +510,6 @@ async def chat_config() -> ChatConfigResponse:
         eval_enabled=settings.eval_enabled,
         configured=bool(settings.resolved_llm_api_key),
         chunks=total,
+        memory_backend="redis",
+        session_ttl_seconds=settings.session_ttl_seconds,
     )

@@ -10,24 +10,31 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chat import (
+    SESSION_ID_RE,
     ChatError,
     chat_config,
     complete_chat,
+    resolve_session_id,
     stream_chat_events,
 )
 from app.config import settings
 from app.db import get_session
 from app.embeddings import EmbeddingClient, EmbeddingError
+from app.memory import session_store
 from app.models import Chunk
 from app.schemas import (
     ChatConfigResponse,
     ChatRequest,
     ChatResponse,
+    ChatSessionResponse,
+    ChatSource,
     ChunkDetail,
     DocumentSummaryModel,
+    EvalResult,
     SearchRequest,
     SearchResponse,
     SearchResult,
+    SessionMessage,
     StatsResponse,
 )
 from app.search import (
@@ -142,6 +149,9 @@ async def chat_stream(
     payload: ChatRequest,
     request: Request,
 ) -> StreamingResponse:
+    session_id = resolve_session_id(payload.session_id)
+    payload = payload.model_copy(update={"session_id": session_id})
+
     async def generate():
         async for event in stream_chat_events(payload):
             if await request.is_disconnected():
@@ -155,12 +165,16 @@ async def chat_stream(
             "Cache-Control": "no-cache, no-transform",
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
+            "X-Session-ID": session_id,
         },
     )
 
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(payload: ChatRequest) -> ChatResponse:
+    payload = payload.model_copy(
+        update={"session_id": resolve_session_id(payload.session_id)}
+    )
     try:
         return await complete_chat(payload)
     except ChatError as exc:
@@ -170,3 +184,44 @@ async def chat(payload: ChatRequest) -> ChatResponse:
 @router.get("/chat/config", response_model=ChatConfigResponse)
 async def get_chat_config() -> ChatConfigResponse:
     return await chat_config()
+
+
+@router.get("/chat/session/{session_id}", response_model=ChatSessionResponse)
+async def get_chat_session(
+    session_id: str,
+    limit: int = Query(default=200, ge=1, le=500),
+) -> ChatSessionResponse:
+    if not SESSION_ID_RE.fullmatch(session_id):
+        raise HTTPException(status_code=400, detail="Некорректный session_id")
+    state = await session_store.get_session(session_id, limit=limit)
+    if state is None:
+        raise HTTPException(status_code=404, detail="Сессия не найдена")
+    return ChatSessionResponse(
+        session_id=state.session_id,
+        title=state.title,
+        summary=state.summary,
+        created_at=state.created_at,
+        updated_at=state.updated_at,
+        messages=[
+            SessionMessage(
+                role=message.role,
+                content=message.content,
+                created_at=message.created_at,
+                sources=[ChatSource(**source) for source in message.sources],
+                evaluation=(
+                    EvalResult(**message.evaluation)
+                    if message.evaluation
+                    else None
+                ),
+                used_tool=message.used_tool,
+            )
+            for message in state.messages
+        ],
+    )
+
+
+@router.delete("/chat/session/{session_id}")
+async def delete_chat_session(session_id: str) -> dict[str, bool]:
+    if not SESSION_ID_RE.fullmatch(session_id):
+        raise HTTPException(status_code=400, detail="Некорректный session_id")
+    return {"deleted": await session_store.clear(session_id)}
