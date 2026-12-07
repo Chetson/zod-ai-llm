@@ -1,0 +1,53 @@
+name: zod-ai-llm
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: zod-kb-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-zodkb}
+      POSTGRES_USER: ${POSTGRES_USER:-zodkb}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zodkb}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+    container_name: zod-kb-api
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-zodkb}:${POSTGRES_PASSWORD:-zodkb}@db:5432/${POSTGRES_DB:-zodkb}
+      OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen3-embedding-8b}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-https://opencode.ai/inference/go/openai/v1}
+      EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-32}
+      EMBEDDING_SEND_DIMENSIONS: ${EMBEDDING_SEND_DIMENSIONS:-true}
+      EMBEDDING_QUERY_PREFIX: ${EMBEDDING_QUERY_PREFIX:-}
+      CHUNK_MAX_CHARS: ${CHUNK_MAX_CHARS:-1500}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-150}
+      AUTO_REFRESH_CHUNKS: ${AUTO_REFRESH_CHUNKS:-true}
+      API_AUTH_TOKEN: ${API_AUTH_TOKEN:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ./knowledge:/app/knowledge:ro
+      - ./build:/app/build
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

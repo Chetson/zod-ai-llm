@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api import router
+from app.config import settings
+from app.db import SessionFactory, engine
+from app.schema import ensure_schema, get_meta
+from app.schemas import HealthResponse
+from app.search import chunk_count
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    logger.info("Инициализация схемы pgvector")
+    await ensure_schema()
+    yield
+    await engine.dispose()
+
+
+app = FastAPI(
+    title="Zod Knowledge Base API",
+    description=(
+        "Поиск по русскоязычной документации Zod 4 с использованием "
+        "pgvector и эмбеддингов OpenCode Go."
+    ),
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+origins = settings.cors_origin_list
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=origins != ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(router)
+
+
+@app.get("/", include_in_schema=False)
+async def root() -> dict[str, str]:
+    return {
+        "service": "zod-kb",
+        "docs": "/docs",
+        "health": "/health",
+        "search": "POST /api/search",
+    }
+
+
+@app.get("/health", response_model=HealthResponse, tags=["system"])
+async def health() -> HealthResponse:
+    try:
+        async with SessionFactory() as session:
+            chunks = await chunk_count(session)
+            indexed_model = await get_meta(session, "embedding_model")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"База недоступна: {exc}") from exc
+
+    return HealthResponse(
+        status="ok" if chunks else "empty",
+        chunks=chunks,
+        embedding_model=settings.embedding_model,
+        indexed_model=indexed_model,
+        model_matches=indexed_model in (None, settings.embedding_model),
+    )
