@@ -17,14 +17,15 @@ PostgreSQL 17 + pgvector (halfvec 1024, HNSW cosine)
 FastAPI  /api/search  /api/stats  /api/chat/*
       │
       ├─ LangChain lead: hy4-flash + tool search_knowledge
-      └─ LangChain formatter: glm-5.3-flash → поток ответа в /chat
+      ├─ LangChain formatter: glm-5.3-flash
+      └─ LangChain eval: gpt-6-luna (только для RAG-ответов) → /chat
 ```
 
 - **БД:** PostgreSQL с расширением `vector`, контейнер `pgvector/pgvector:pg17`.
 - **Векторы:** `qwen3-embedding-8b`, 1024 измерения (MRL), тип `halfvec`, HNSW-индекс по косинусному расстоянию.
 - **API:** FastAPI + SQLAlchemy 2 (async, asyncpg).
 - **Индексация:** CLI `zod-kb index`; повторно отправляет в embedding API только новые или изменившиеся чанки.
-- **LLM-слой:** ведущая модель `hy4-flash` решает, когда вызвать RAG-инструмент; вторая модель `glm-5.3-flash` оформляет финальный ответ. Обе — через OpenCode Go.
+- **LLM-слой:** ведущая модель `hy4-flash` решает, когда вызвать RAG-инструмент; `glm-5.3-flash` оформляет ответ; `gpt-6-luna` проверяет RAG-ответ на выдумки. Все — через OpenCode Go.
 
 ## Что внутри
 
@@ -79,6 +80,9 @@ curl localhost:8000/health
 | `EMBEDDING_BATCH_SIZE` | `32` | размер батча при индексации |
 | `LLM_LEAD_MODEL` | `hy4-flash` | ведущая модель (дешевле всех платных с tools) |
 | `LLM_FORMATTER_MODEL` | `glm-5.3-flash` | модель-редактор финального ответа |
+| `EVAL_ENABLED` | `true` | включить проверку RAG-ответов |
+| `EVAL_MODEL` | `gpt-6-luna` | независимый судья для проверки на выдумки |
+| `EVAL_MIN_CONFIDENCE` | `0.65` | минимальная уверенность для pass |
 | `LLM_LEAD_REASONING_EFFORT` | `high` | reasoning ведущей модели (виден в веб-чате) |
 | `LLM_AGENT_MAX_STEPS` | `3` | максимум шагов агента с инструментами |
 | `POSTGRES_PASSWORD` | `zodkb` | **смените для сервера** |
@@ -131,7 +135,11 @@ docker compose run --rm api zod-kb init-db --recreate
 2. Если вопрос про Zod, она вызывает инструмент `search_knowledge` — он делает embedding запроса через `qwen3-embedding-8b` и ищет в pgvector.
 3. Агент может сделать до `LLM_AGENT_MAX_STEPS` шагов и несколько поисковых запросов.
 4. Затем **вторая модель** `glm-5.3-flash` ($0.15/$0.5 за 1M) получает вопрос, выжимку и найденные фрагменты и оформляет финальный Markdown-ответ.
-5. В веб-интерфейсе потоком видны: статусы, reasoning ведущей модели и редактора, вызовы инструмента, результаты поиска, черновик исследования и финальный ответ.
+5. Если ответ строился по базе знаний, **eval-модель** `gpt-6-luna` ($0.10/$0.5 за 1M) сверяет факты в ответе с найденными фрагментами и возвращает JSON-вердикт: `grounded`, `confidence`, `unsupported_claims`, `reason`.
+6. Если ведущая модель **не обращалась к базе** (свободный ответ, приветствие, общий вопрос), eval **не запускается** — ответ отдаётся как есть.
+7. В веб-интерфейсе потоком видны: статусы, reasoning ведущей модели и редактора, вызовы инструмента, результаты поиска, черновик исследования, вердикт eval и финальный ответ.
+
+Eval считается пройденным, если `grounded=true`, `confidence >= EVAL_MIN_CONFIDENCE` и нет неподтверждённых утверждений. При провале ответ не скрывается, но в интерфейсе появляется красный блок с причиной и списком `unsupported_claims`; при успехе — зелёный бейдж «Проверено по базе знаний».
 
 Стриминг работает через SSE (`POST /api/chat/stream`). События:
 
@@ -145,10 +153,11 @@ docker compose run --rm api zod-kb init-db --recreate
 | `research` | финальная выжимка |
 | `sources` | список источников |
 | `answer` | дельта финального ответа |
-| `done` | время, модели, usage |
+| `eval` | вердикт проверки: `grounded`, `confidence`, `unsupported_claims`, `reason` |
+| `done` | время, модели, usage, `evaluation` |
 | `error` | ошибка |
 
-Модели и промпты настраиваются через `LLM_LEAD_MODEL`, `LLM_FORMATTER_MODEL` и переменные `LLM_*` в `.env`. Reasoning виден, если выбранная модель возвращает `reasoning_content`.
+Модели и промпты настраиваются через `LLM_LEAD_MODEL`, `LLM_FORMATTER_MODEL`, `EVAL_MODEL` и переменные `LLM_*` / `EVAL_*` в `.env`. Reasoning виден, если выбранная модель возвращает `reasoning_content`.
 
 ## API
 

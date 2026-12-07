@@ -17,6 +17,7 @@ from langchain_core.messages import (
 
 from app.config import settings
 from app.db import SessionFactory
+from app.eval import evaluate_answer
 from app.llm import (
     LLMNotConfigured,
     build_formatter_model,
@@ -38,6 +39,7 @@ from app.schemas import (
     ChatResponse,
     ChatSource,
     ChatUsage,
+    EvalResult,
 )
 from app.search import chunk_count
 from app.tools import search_knowledge
@@ -303,19 +305,33 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
 
             _add_usage(usage_total, message_usage(chunk))
 
-        if not answer_parts:
-            fallback = research_text or "Не удалось сформировать ответ."
-            yield {"event": "answer", "data": {"delta": fallback}}
+        answer_text = "".join(answer_parts)
+        if not answer_text:
+            answer_text = research_text or "Не удалось сформировать ответ."
+            yield {"event": "answer", "data": {"delta": answer_text}}
+
+        evaluation = None
+        if settings.eval_enabled and used_tool:
+            yield _status("Проверяю ответ по базе знаний…", "eval")
+            evaluation = await evaluate_answer(
+                question=question,
+                answer=answer_text,
+                sources=sources,
+                session_id=session_id,
+            )
+            yield {"event": "eval", "data": evaluation.model_dump()}
 
         yield {
             "event": "done",
             "data": {
                 "lead_model": settings.llm_lead_model,
                 "formatter_model": settings.llm_formatter_model,
+                "eval_model": settings.eval_model,
                 "elapsed_ms": int((time.monotonic() - started) * 1000),
                 "used_tool": used_tool,
                 "sources": [_source_meta(source) for source in sources],
                 "usage": usage_total,
+                "evaluation": evaluation.model_dump() if evaluation else None,
             },
         }
     except asyncio.CancelledError:
@@ -335,6 +351,7 @@ async def complete_chat(request: ChatRequest) -> ChatResponse:
     research = ""
     sources: list[dict[str, object]] = []
     done: dict[str, Any] = {}
+    evaluation: dict[str, Any] | None = None
 
     async for event in stream_chat_events(request):
         name = event["event"]
@@ -345,8 +362,11 @@ async def complete_chat(request: ChatRequest) -> ChatResponse:
             research = str(data.get("text", ""))
         elif name == "sources":
             sources = list(data.get("items") or [])
+        elif name == "eval":
+            evaluation = dict(data)
         elif name == "done":
             done = data
+            evaluation = data.get("evaluation") or evaluation
         elif name == "error":
             raise ChatError(str(data.get("message", "Неизвестная ошибка LLM")))
 
@@ -359,6 +379,7 @@ async def complete_chat(request: ChatRequest) -> ChatResponse:
         elapsed_ms=int(done.get("elapsed_ms", 0)),
         used_tool=bool(done.get("used_tool", False)),
         usage=ChatUsage(**(done.get("usage") or {})),
+        evaluation=EvalResult(**evaluation) if evaluation else None,
     )
 
 
@@ -371,6 +392,8 @@ async def chat_config() -> ChatConfigResponse:
     return ChatConfigResponse(
         lead_model=settings.llm_lead_model,
         formatter_model=settings.llm_formatter_model,
+        eval_model=settings.eval_model,
+        eval_enabled=settings.eval_enabled,
         configured=bool(settings.resolved_llm_api_key),
         chunks=total,
     )

@@ -102,6 +102,17 @@ class ChatUsage(BaseModel):
     total_tokens: int = 0
 
 
+class EvalResult(BaseModel):
+    checked: bool
+    passed: bool | None = None
+    grounded: bool | None = None
+    confidence: float | None = None
+    unsupported_claims: list[str] = Field(default_factory=list)
+    reason: str | None = None
+    model: str | None = None
+    error: str | None = None
+
+
 class ChatResponse(BaseModel):
     answer: str
     research: str
@@ -111,10 +122,13 @@ class ChatResponse(BaseModel):
     elapsed_ms: int
     used_tool: bool
     usage: ChatUsage
+    evaluation: EvalResult | None = None
 
 
 class ChatConfigResponse(BaseModel):
     lead_model: str
     formatter_model: str
+    eval_model: str
+    eval_enabled: bool
     configured: bool
     chunks: int

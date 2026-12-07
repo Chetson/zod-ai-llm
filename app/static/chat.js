@@ -31,6 +31,7 @@
     chunks: 0,
     assistantText: "",
     sources: [],
+    evaluation: null,
     liveThoughtPhase: "",
     liveThoughtText: "",
   };
@@ -239,6 +240,63 @@
     scrollTrace();
   }
 
+  function renderEval(bubble, evaluation) {
+    if (!evaluation) return;
+    const body = bubble.closest(".msg-body");
+    if (!body) return;
+
+    body.querySelector(".eval-note")?.remove();
+    const note = document.createElement("div");
+    const checked = evaluation.checked !== false;
+    const passed = evaluation.passed === true;
+    note.className = `eval-note ${checked ? (passed ? "pass" : "fail") : "skip"}`;
+
+    const head = document.createElement("div");
+    head.className = "eval-head";
+    let title;
+    if (!checked) title = "Проверка недоступна";
+    else if (passed) title = "Проверено по базе знаний";
+    else title = "Проверка не пройдена";
+    const confidence =
+      evaluation.confidence != null
+        ? ` · ${Math.round(Number(evaluation.confidence) * 100)}%`
+        : "";
+    head.textContent = `${checked ? (passed ? "✓" : "⚠") : "?"} ${title}${confidence}`;
+    note.append(head);
+
+    const claims = Array.isArray(evaluation.unsupported_claims)
+      ? evaluation.unsupported_claims
+      : [];
+    if (evaluation.reason || claims.length || evaluation.error) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Подробнее";
+      details.append(summary);
+
+      if (evaluation.reason) {
+        const p = document.createElement("p");
+        p.textContent = evaluation.reason;
+        details.append(p);
+      }
+      if (evaluation.error) {
+        const p = document.createElement("p");
+        p.textContent = evaluation.error;
+        details.append(p);
+      }
+      if (claims.length) {
+        const list = document.createElement("ul");
+        claims.forEach((claim) => {
+          const li = document.createElement("li");
+          li.textContent = claim;
+          list.append(li);
+        });
+        details.append(list);
+      }
+      note.append(details);
+    }
+    body.append(note);
+  }
+
   async function consumeSse(stream, turn, bubble) {
     const reader = stream.getReader();
     const decoder = new TextDecoder("utf-8");
@@ -319,6 +377,33 @@
           if (!answerRaf) answerRaf = requestAnimationFrame(flushAnswer);
           break;
         }
+        case "eval": {
+          state.evaluation = data;
+          const checked = data.checked !== false;
+          const passed = data.passed === true;
+          const title = !checked
+            ? "Проверка недоступна"
+            : passed
+              ? "Ответ подтверждён базой"
+              : "Возможны неподтверждённые факты";
+          const item = traceItem(
+            turn,
+            checked && passed ? "result" : "error",
+            "Eval",
+            title,
+            data.reason || data.error || "",
+          );
+          const claims = Array.isArray(data.unsupported_claims)
+            ? data.unsupported_claims
+            : [];
+          if (claims.length) {
+            const pre = document.createElement("pre");
+            pre.textContent = claims.map((claim) => `• ${claim}`).join("\n");
+            item.append(pre);
+          }
+          renderEval(bubble, data);
+          break;
+        }
         case "done": {
           setStatus(
             `готово · ${(Number(data.elapsed_ms || 0) / 1000).toFixed(1)} с`,
@@ -330,6 +415,10 @@
               ? `токенов: ${usage.total_tokens}`
               : `${(Number(data.elapsed_ms || 0) / 1000).toFixed(1)} с`;
           traceItem(turn, "result", "Готово", usageText);
+          if (data.evaluation) {
+            state.evaluation = data.evaluation;
+            renderEval(bubble, data.evaluation);
+          }
           if (!state.assistantText && data.sources?.length) {
             addSourceList(turn, data.sources);
           }
@@ -412,6 +501,7 @@
     resetLiveThought();
     state.assistantText = "";
     state.sources = [];
+    state.evaluation = null;
     state.controller = new AbortController();
     setStreaming(true);
     setStatus("запуск", "working");
@@ -480,6 +570,9 @@
         els.chips.innerHTML = `
           <span class="chip"><i></i> ведущая: ${escapeHtml(config.lead_model || "—")}</span>
           <span class="chip"><i></i> редактор: ${escapeHtml(config.formatter_model || "—")}</span>
+          <span class="chip"><i></i> eval: ${escapeHtml(
+            config.eval_enabled ? config.eval_model || "—" : "выкл",
+          )}</span>
         `;
       }
 

@@ -86,3 +86,67 @@ def build_formatter_payload(
 
 def today_iso() -> str:
     return date.today().isoformat()
+
+
+EVAL_SYSTEM_PROMPT = """Ты — строгий валидатор RAG-ответов. Тебе даны вопрос,
+ответ ассистента и фрагменты документации, которые были найдены в базе знаний.
+
+Определи, подтверждается ли ответ этими фрагментами.
+
+Правила:
+- Проверяй фактические утверждения: API, методы, параметры, поведение, версии,
+  ограничения, примеры кода.
+- Перефразирование, общие определения, вводные фразы, советы по применению и
+  очевидные следствия не считай выдумкой.
+- Если утверждение не противоречит фрагментам и является общим контекстом,
+  не помечай его.
+- Помечай unsupported_claims только то, чего нет во фрагментах или что им
+  противоречит: выдуманные методы, параметры, поведение, версии, примеры.
+- Если фрагментов нет, а ответ содержит конкретные факты, grounded=false.
+- Если ответ честно говорит, что информации в базе нет, это grounded=true.
+- Ссылки на источники не требуют подтверждения.
+
+Верни ТОЛЬКО валидный JSON без Markdown и пояснений:
+{
+  "grounded": true,
+  "confidence": 0.0,
+  "unsupported_claims": ["кратко, что именно не подтверждено"],
+  "reason": "краткое объяснение по-русски"
+}
+
+confidence — число от 0 до 1: насколько уверенно ответ подтверждён фрагментами.
+"""
+
+
+def build_eval_payload(
+    question: str,
+    answer: str,
+    sources: list[dict[str, object]],
+    *,
+    max_sources: int = 8,
+    max_chars: int = 1800,
+) -> str:
+    fragments = []
+    for index, source in enumerate(sources[:max_sources], 1):
+        content = str(source.get("content", ""))
+        if len(content) > max_chars:
+            content = content[:max_chars] + "…"
+        fragments.append(
+            "\n".join(
+                [
+                    f"[{index}] {source.get('title', '')} — {source.get('section', '')}",
+                    f"source: {source.get('source', '')}",
+                    f"document_path: {source.get('document_path', '')}",
+                    content,
+                ]
+            )
+        )
+
+    return "\n\n".join(
+        [
+            f"ВОПРОС ПОЛЬЗОВАТЕЛЯ:\n{question}",
+            f"ОТВЕТ АССИСТЕНТА:\n{answer}",
+            "ФРАГМЕНТЫ ДОКУМЕНТАЦИИ:\n"
+            + ("\n\n".join(fragments) if fragments else "фрагменты не найдены"),
+        ]
+    )

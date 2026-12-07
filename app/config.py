@@ -60,6 +60,16 @@ class Settings(BaseSettings):
     llm_history_messages: int = 8
     llm_request_timeout_seconds: float = 120.0
 
+    # Eval-слой: проверка RAG-ответов на выдумки
+    eval_enabled: bool = True
+    eval_model: str = "gpt-6-luna"
+    eval_temperature: float = 0.0
+    eval_max_output_tokens: int = 1024
+    eval_min_confidence: float = 0.65
+    eval_max_sources: int = 8
+    eval_source_chars: int = 1800
+    eval_reasoning_effort: str | None = "low"
+
     @property
     def resolved_llm_api_key(self) -> str | None:
         key = self.llm_api_key or self.opencode_api_key

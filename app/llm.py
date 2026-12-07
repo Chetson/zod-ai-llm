@@ -62,18 +62,30 @@ def _require_api_key(config: Settings) -> str:
 
 
 def _base_kwargs(config: Settings, *, role: str, session_id: str) -> dict[str, Any]:
+    models = {
+        "lead": config.llm_lead_model,
+        "formatter": config.llm_formatter_model,
+        "eval": config.eval_model,
+    }
+    is_eval = role == "eval"
     kwargs: dict[str, Any] = {
-        "model": config.llm_lead_model if role == "lead" else config.llm_formatter_model,
+        "model": models[role],
         "base_url": config.llm_base_url,
         "api_key": _require_api_key(config),
-        "temperature": config.llm_temperature,
-        "max_completion_tokens": config.llm_max_output_tokens,
-        "streaming": True,
-        "stream_usage": True,
+        "temperature": config.eval_temperature if is_eval else config.llm_temperature,
+        "max_completion_tokens": (
+            config.eval_max_output_tokens if is_eval else config.llm_max_output_tokens
+        ),
+        "streaming": not is_eval,
+        "stream_usage": not is_eval,
         "timeout": config.llm_request_timeout_seconds,
         "max_retries": 2,
         "default_headers": {"x-opencode-session": session_id},
     }
+    if is_eval:
+        if config.eval_reasoning_effort:
+            kwargs["reasoning_effort"] = config.eval_reasoning_effort
+        return kwargs
     effort = (
         config.llm_lead_reasoning_effort
         if role == "lead"
@@ -91,6 +103,12 @@ def build_lead_model(config: Settings = settings, *, session_id: str) -> ChatOpe
 def build_formatter_model(config: Settings = settings, *, session_id: str) -> ChatOpenAI:
     return ReasoningChatOpenAI(
         **_base_kwargs(config, role="formatter", session_id=session_id)
+    )
+
+
+def build_eval_model(config: Settings = settings, *, session_id: str) -> ChatOpenAI:
+    return ReasoningChatOpenAI(
+        **_base_kwargs(config, role="eval", session_id=session_id)
     )
 
 
