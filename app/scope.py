@@ -3,26 +3,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-PYTHON_ANSWER = """Нет. Zod — библиотека для **TypeScript и JavaScript** (Node.js и браузеры). Официальной версии для Python нет: `pip install zod` и `from zod import ...` не являются официальным Zod и не описаны в его документации.
-
-Для FastAPI используйте **Pydantic** — он уже интегрирован в FastAPI и решает задачу валидации данных. Если нужно переиспользовать Zod-схемы на стороне Python, экспортируйте JSON Schema через `z.toJSONSchema()` и валидируйте её в Python (например, через Pydantic или JSON Schema).
-
-Официальная документация: https://zod.dev
-"""
-
-GENERIC_ANSWER = """Нет. Zod написан для **TypeScript и JavaScript**; официальной реализации для {label} нет. Для {label} используйте нативную библиотеку валидации.
-
-Если нужно передавать схемы между TypeScript и {label}, экспортируйте JSON Schema через `z.toJSONSchema()` и используйте её на другой стороне.
-
-Официальная документация: https://zod.dev
-"""
-
 
 @dataclass(frozen=True)
 class ScopeDecision:
     language: str
     label: str
-    answer: str
 
 
 _RULES: list[tuple[re.Pattern[str], str, str]] = [
@@ -88,13 +73,21 @@ _RULES: list[tuple[re.Pattern[str], str, str]] = [
 ]
 
 
+def build_web_query(question: str, decision: ScopeDecision) -> str:
+    text = question.lower()
+    if decision.language == "python":
+        if "pydantic" in text or "пидантик" in text or "аналог" in text:
+            return "Zod vs Pydantic Python TypeScript validation"
+        if "fastapi" in text or "фастапи" in text:
+            return "Zod FastAPI Python integration validation"
+        return "Zod Python Pydantic TypeScript validation"
+    return f"Zod {decision.label} validation library equivalent"
+
+
 def detect_out_of_scope(question: str) -> ScopeDecision | None:
     """Zod — TS/JS-библиотека; для других языков отвечаем детерминированно."""
     text = question.lower()
     for pattern, language, label in _RULES:
         if pattern.search(text):
-            answer = PYTHON_ANSWER if language == "python" else GENERIC_ANSWER.format(
-                label=label
-            )
-            return ScopeDecision(language=language, label=label, answer=answer)
+            return ScopeDecision(language=language, label=label)
     return None

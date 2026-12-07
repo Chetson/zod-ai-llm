@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from app.eval import deterministic_grounding_claims
-from app.scope import detect_out_of_scope
+from app.scope import build_web_query, detect_out_of_scope
 
 
 def test_python_question_is_out_of_scope() -> None:
@@ -10,9 +10,10 @@ def test_python_question_is_out_of_scope() -> None:
     )
     assert decision is not None
     assert decision.language == "python"
-    assert "Нет" in decision.answer
-    assert "Pydantic" in decision.answer
-    assert "TypeScript" in decision.answer
+    assert decision.label == "Python/FastAPI"
+    query = build_web_query("Является ли ЗОД аналогом Пидантика на Пайтоне?", decision)
+    assert "Pydantic" in query
+    assert "TypeScript" in query
 
 
 def test_typescript_question_is_in_scope() -> None:
