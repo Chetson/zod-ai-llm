@@ -1,0 +1,2193 @@
+{
+  "name": "Zod v4 documentation (Russian)",
+  "source": "https://zod.dev",
+  "source_repository": "https://github.com/colinhacks/zod/tree/main/packages/docs/content",
+  "language": "ru",
+  "documents": [
+    {
+      "title": "Базовое использование",
+      "description": "Определение схем, разбор данных, обработка ошибок и вывод типов в Zod.",
+      "source": "https://zod.dev/basics",
+      "category": "getting-started",
+      "tags": [
+        "zod",
+        "basics",
+        "parsing",
+        "type-inference"
+      ],
+      "path": "knowledge/01-getting-started/basics.md",
+      "bytes": 7654,
+      "lines": 172,
+      "code_blocks": 9,
+      "headings": [
+        [
+          "##",
+          "Определение схемы"
+        ],
+        [
+          "##",
+          "Разбор данных"
+        ],
+        [
+          "##",
+          "Обработка ошибок"
+        ],
+        [
+          "##",
+          "Вывод типов"
+        ]
+      ]
+    },
+    {
+      "title": "Экосистема",
+      "description": "Обзор библиотек, инструментов и интеграций, поддерживающих Zod 4.",
+      "source": "https://zod.dev/ecosystem",
+      "category": "getting-started",
+      "tags": [
+        "zod",
+        "ecosystem",
+        "integrations",
+        "libraries"
+      ],
+      "path": "knowledge/01-getting-started/ecosystem.md",
+      "bytes": 17343,
+      "lines": 122,
+      "code_blocks": 0,
+      "headings": [
+        [
+          "##",
+          "Ресурсы"
+        ],
+        [
+          "##",
+          "API-библиотеки"
+        ],
+        [
+          "##",
+          "Интеграции с формами"
+        ],
+        [
+          "##",
+          "Zod в X"
+        ],
+        [
+          "##",
+          "X в Zod"
+        ],
+        [
+          "##",
+          "Библиотеки для мокирования"
+        ],
+        [
+          "##",
+          "Работает на Zod"
+        ],
+        [
+          "##",
+          "Утилиты Zod"
+        ]
+      ]
+    },
+    {
+      "title": "Введение в Zod",
+      "description": "Что такое Zod, его возможности, установка, требования и экосистема.",
+      "source": "https://zod.dev",
+      "category": "getting-started",
+      "tags": [
+        "zod",
+        "introduction",
+        "installation"
+      ],
+      "path": "knowledge/01-getting-started/index.md",
+      "bytes": 4510,
+      "lines": 92,
+      "code_blocks": 3,
+      "headings": [
+        [
+          "##",
+          "Введение"
+        ],
+        [
+          "##",
+          "Возможности"
+        ],
+        [
+          "##",
+          "Установка"
+        ],
+        [
+          "##",
+          "Требования"
+        ],
+        [
+          "###",
+          "`\"strict\"`"
+        ],
+        [
+          "##",
+          "Экосистема"
+        ]
+      ]
+    },
+    {
+      "title": "Для авторов библиотек",
+      "description": "Рекомендации по интеграции Zod в библиотеки: peer-зависимости, поддерживаемые subpath-импорты и совместимость версий.",
+      "source": "https://zod.dev/library-authors",
+      "category": "getting-started",
+      "tags": [
+        "zod",
+        "library-authors",
+        "peer-dependencies",
+        "compatibility"
+      ],
+      "path": "knowledge/01-getting-started/library-authors.md",
+      "bytes": 14366,
+      "lines": 227,
+      "code_blocks": 14,
+      "headings": [
+        [
+          "##",
+          "Нужно ли зависеть от Zod?"
+        ],
+        [
+          "##",
+          "Как настроить peer-зависимости?"
+        ],
+        [
+          "##",
+          "Из каких subpath-импортов следует импортировать?"
+        ],
+        [
+          "##",
+          "Как поддерживать Zod 3 вместе с Zod 4?"
+        ],
+        [
+          "##",
+          "Как поддерживать Zod и Zod Mini одновременно?"
+        ],
+        [
+          "##",
+          "Как принимать пользовательские схемы?"
+        ]
+      ]
+    },
+    {
+      "title": "Примитивы и литералы",
+      "description": "Базовые примитивные типы Zod и литеральные значения.",
+      "source": "https://zod.dev/api#primitives",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "primitives",
+        "literals"
+      ],
+      "path": "knowledge/02-api/01-primitives-and-literals.md",
+      "bytes": 5197,
+      "lines": 151,
+      "code_blocks": 11,
+      "headings": [
+        [
+          "##",
+          "Примитивы"
+        ],
+        [
+          "###",
+          "Приведение типов"
+        ],
+        [
+          "####",
+          "Как работает приведение типов в Zod"
+        ],
+        [
+          "####",
+          "Настройка входного типа"
+        ],
+        [
+          "##",
+          "Литералы"
+        ]
+      ]
+    },
+    {
+      "title": "Строки и строковые форматы",
+      "description": "Строковые схемы Zod, встроенные форматы (email, URL, UUID, datetime и другие) и шаблонные литералы.",
+      "source": "https://zod.dev/api#strings",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "strings",
+        "formats",
+        "template-literals"
+      ],
+      "path": "knowledge/02-api/02-strings.md",
+      "bytes": 19997,
+      "lines": 536,
+      "code_blocks": 40,
+      "headings": [
+        [
+          "##",
+          "Строки"
+        ],
+        [
+          "##",
+          "Строковые форматы"
+        ],
+        [
+          "###",
+          "Электронные адреса"
+        ],
+        [
+          "###",
+          "UUID"
+        ],
+        [
+          "###",
+          "URL"
+        ],
+        [
+          "###",
+          "Номера телефонов"
+        ],
+        [
+          "###",
+          "Даты и время ISO"
+        ],
+        [
+          "###",
+          "Даты ISO"
+        ],
+        [
+          "###",
+          "Время ISO"
+        ],
+        [
+          "###",
+          "IP-адреса"
+        ],
+        [
+          "###",
+          "Блоки IP-адресов (CIDR)"
+        ],
+        [
+          "###",
+          "MAC-адреса"
+        ],
+        [
+          "###",
+          "Номера банковских карт"
+        ],
+        [
+          "###",
+          "Коды валют"
+        ],
+        [
+          "###",
+          "IBAN"
+        ],
+        [
+          "###",
+          "JWT"
+        ],
+        [
+          "###",
+          "Хеши"
+        ],
+        [
+          "####",
+          "Ожидаемые длины и выравнивание (padding)"
+        ],
+        [
+          "###",
+          "Собственные форматы"
+        ],
+        [
+          "##",
+          "Шаблонные литералы"
+        ]
+      ]
+    },
+    {
+      "title": "Числа, BigInt, булевы значения и даты",
+      "description": "Числовые схемы, целые числа, BigInt, boolean и даты в Zod.",
+      "source": "https://zod.dev/api#numbers",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "numbers",
+        "bigint",
+        "dates"
+      ],
+      "path": "knowledge/02-api/03-numbers-bigint-boolean-dates.md",
+      "bytes": 3814,
+      "lines": 151,
+      "code_blocks": 13,
+      "headings": [
+        [
+          "##",
+          "Числа"
+        ],
+        [
+          "##",
+          "Целые числа"
+        ],
+        [
+          "##",
+          "BigInt"
+        ],
+        [
+          "##",
+          "Булевы значения"
+        ],
+        [
+          "##",
+          "Даты"
+        ]
+      ]
+    },
+    {
+      "title": "Перечисления (enum) и stringbool",
+      "description": "Схемы перечислений, методы exclude/extract и преобразование строк в булевы значения.",
+      "source": "https://zod.dev/api#enums",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "enums",
+        "stringbool"
+      ],
+      "path": "knowledge/02-api/04-enums-and-stringbool.md",
+      "bytes": 5491,
+      "lines": 185,
+      "code_blocks": 15,
+      "headings": [
+        [
+          "##",
+          "Перечисления (enum)"
+        ],
+        [
+          "###",
+          "`.enum`"
+        ],
+        [
+          "###",
+          "`.exclude()`"
+        ],
+        [
+          "###",
+          "`.extract()`"
+        ],
+        [
+          "##",
+          "Строковые булевы значения (stringbool)"
+        ]
+      ]
+    },
+    {
+      "title": "Опциональные, nullable, nullish, unknown и never",
+      "description": "Схемы для необязательных, nullable и nullish значений, а также типы unknown и never.",
+      "source": "https://zod.dev/api#optionals",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "optional",
+        "nullable",
+        "unknown",
+        "never"
+      ],
+      "path": "knowledge/02-api/05-optionals-nullables-unknown-never.md",
+      "bytes": 3842,
+      "lines": 146,
+      "code_blocks": 15,
+      "headings": [
+        [
+          "##",
+          "Опциональные схемы (Optionals)"
+        ],
+        [
+          "##",
+          "Nullable"
+        ],
+        [
+          "##",
+          "Nullish"
+        ],
+        [
+          "##",
+          "Unknown"
+        ],
+        [
+          "##",
+          "Never"
+        ]
+      ]
+    },
+    {
+      "title": "Объекты и рекурсивные объекты",
+      "description": "Схемы объектов, модификаторы форм, рекурсивные схемы и обработка ошибок циклических ссылок.",
+      "source": "https://zod.dev/api#objects",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "objects",
+        "recursive"
+      ],
+      "path": "knowledge/02-api/06-objects.md",
+      "bytes": 16641,
+      "lines": 504,
+      "code_blocks": 40,
+      "headings": [
+        [
+          "##",
+          "Объекты"
+        ],
+        [
+          "###",
+          "`z.strictObject`"
+        ],
+        [
+          "###",
+          "`z.looseObject`"
+        ],
+        [
+          "###",
+          "`.catchall()`"
+        ],
+        [
+          "###",
+          "`.shape`"
+        ],
+        [
+          "###",
+          "`.keyof()`"
+        ],
+        [
+          "###",
+          "`.extend()`"
+        ],
+        [
+          "###",
+          "`.safeExtend()`"
+        ],
+        [
+          "###",
+          "`.pick()`"
+        ],
+        [
+          "###",
+          "`.omit()`"
+        ],
+        [
+          "###",
+          "`.partial()`"
+        ],
+        [
+          "###",
+          "`.exactPartial()`"
+        ],
+        [
+          "###",
+          "`z.deepPartial()` [#deep-partial]"
+        ],
+        [
+          "###",
+          "`.required()`"
+        ],
+        [
+          "###",
+          "Символьные ключи"
+        ],
+        [
+          "##",
+          "Рекурсивные объекты"
+        ],
+        [
+          "###",
+          "Ошибки циклических ссылок"
+        ]
+      ]
+    },
+    {
+      "title": "Массивы и кортежи",
+      "description": "Схемы массивов и кортежей в Zod, включая ограничения длины и rest-элементы.",
+      "source": "https://zod.dev/api#arrays",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "arrays",
+        "tuples"
+      ],
+      "path": "knowledge/02-api/07-arrays-and-tuples.md",
+      "bytes": 2611,
+      "lines": 106,
+      "code_blocks": 10,
+      "headings": [
+        [
+          "##",
+          "Массивы"
+        ],
+        [
+          "##",
+          "Кортежи"
+        ]
+      ]
+    },
+    {
+      "title": "Объединения и пересечения",
+      "description": "Обычные, исключающие и дискриминированные объединения, а также пересечения схем.",
+      "source": "https://zod.dev/api#unions",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "unions",
+        "xor",
+        "discriminated-union",
+        "intersections"
+      ],
+      "path": "knowledge/02-api/08-unions-and-intersections.md",
+      "bytes": 9265,
+      "lines": 176,
+      "code_blocks": 13,
+      "headings": [
+        [
+          "##",
+          "Объединения (unions)"
+        ],
+        [
+          "##",
+          "Исключающие объединения (XOR)"
+        ],
+        [
+          "##",
+          "Дискриминированные объединения"
+        ],
+        [
+          "####",
+          "Вложенные дискриминированные объединения"
+        ],
+        [
+          "###",
+          "`z.getDiscriminatedOption()`"
+        ],
+        [
+          "##",
+          "Пересечения (intersections)"
+        ]
+      ]
+    },
+    {
+      "title": "Records, Map, Set, File, Promise и instanceof",
+      "description": "Схемы словарей, коллекций, файлов, промисов и проверки через instanceof.",
+      "source": "https://zod.dev/api#records",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "records",
+        "maps",
+        "sets",
+        "files",
+        "promises"
+      ],
+      "path": "knowledge/02-api/09-records-maps-sets-files-promises.md",
+      "bytes": 12388,
+      "lines": 341,
+      "code_blocks": 25,
+      "headings": [
+        [
+          "##",
+          "Словари (Records)"
+        ],
+        [
+          "###",
+          "`z.record`"
+        ],
+        [
+          "###",
+          "`z.partialRecord`"
+        ],
+        [
+          "###",
+          "`z.looseRecord`"
+        ],
+        [
+          "##",
+          "Map"
+        ],
+        [
+          "##",
+          "Set"
+        ],
+        [
+          "##",
+          "Файлы (Files)"
+        ],
+        [
+          "##",
+          "Промисы (Promises)"
+        ],
+        [
+          "###",
+          "Документация `z.promise()`"
+        ],
+        [
+          "##",
+          "Instanceof"
+        ],
+        [
+          "###",
+          "`z.property()`"
+        ],
+        [
+          "###",
+          "`z.properties()`"
+        ]
+      ]
+    },
+    {
+      "title": "Уточнения (refinements)",
+      "description": "Пользовательская валидация через refine, superRefine и check, включая асинхронные проверки и выдачу нескольких ошибок.",
+      "source": "https://zod.dev/api#refinements",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "refinements",
+        "validation"
+      ],
+      "path": "knowledge/02-api/10-refinements.md",
+      "bytes": 13671,
+      "lines": 459,
+      "code_blocks": 26,
+      "headings": [
+        [
+          "##",
+          "Уточнения (refinements)"
+        ],
+        [
+          "###",
+          "`.refine()`"
+        ],
+        [
+          "####",
+          "`error`"
+        ],
+        [
+          "####",
+          "`abort`"
+        ],
+        [
+          "####",
+          "`path`"
+        ],
+        [
+          "####",
+          "`when`"
+        ],
+        [
+          "###",
+          "`.superRefine()`"
+        ],
+        [
+          "###",
+          "`.check()`"
+        ],
+        [
+          "####",
+          "Показать пример"
+        ]
+      ]
+    },
+    {
+      "title": "Кодеки, конвейеры и преобразования",
+      "description": "Двунаправленные кодеки, конвейеры проверок и преобразования данных в Zod.",
+      "source": "https://zod.dev/api#codecs",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "codecs",
+        "pipes",
+        "transforms"
+      ],
+      "path": "knowledge/02-api/11-codecs-pipes-transforms.md",
+      "bytes": 10688,
+      "lines": 252,
+      "code_blocks": 19,
+      "headings": [
+        [
+          "##",
+          "Кодеки"
+        ],
+        [
+          "##",
+          "Конвейеры"
+        ],
+        [
+          "###",
+          "`z.input()` и `z.output()`"
+        ],
+        [
+          "##",
+          "Преобразования"
+        ],
+        [
+          "###",
+          "`.transform()`"
+        ],
+        [
+          "###",
+          "`.preprocess()`"
+        ]
+      ]
+    },
+    {
+      "title": "Значения по умолчанию, prefault и catch",
+      "description": "Поведение default и prefault, а также перехват ошибок через catch.",
+      "source": "https://zod.dev/api#defaults",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "defaults",
+        "prefault",
+        "catch"
+      ],
+      "path": "knowledge/02-api/12-defaults-prefaults-catch.md",
+      "bytes": 4591,
+      "lines": 133,
+      "code_blocks": 11,
+      "headings": [
+        [
+          "##",
+          "Значения по умолчанию (defaults)"
+        ],
+        [
+          "##",
+          "Prefault-значения (prefaults)"
+        ],
+        [
+          "##",
+          "Перехват ошибок (catch)"
+        ]
+      ]
+    },
+    {
+      "title": "Брендированные типы, readonly и JSON",
+      "description": "Брендированные примитивы, read-only схемы и валидация JSON-значений.",
+      "source": "https://zod.dev/api#branded-types",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "branded",
+        "readonly",
+        "json"
+      ],
+      "path": "knowledge/02-api/13-branded-readonly-json.md",
+      "bytes": 5581,
+      "lines": 148,
+      "code_blocks": 13,
+      "headings": [
+        [
+          "##",
+          "Брендированные типы"
+        ],
+        [
+          "##",
+          "Readonly"
+        ],
+        [
+          "##",
+          "JSON"
+        ]
+      ]
+    },
+    {
+      "title": "Функции, custom и apply",
+      "description": "Схемы функций с типизированными аргументами и возвращаемым значением, кастомные схемы и вспомогательный метод apply.",
+      "source": "https://zod.dev/api#functions",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "functions",
+        "custom",
+        "apply"
+      ],
+      "path": "knowledge/02-api/14-functions-custom-apply.md",
+      "bytes": 4838,
+      "lines": 145,
+      "code_blocks": 11,
+      "headings": [
+        [
+          "##",
+          "Функции"
+        ],
+        [
+          "##",
+          "Custom"
+        ],
+        [
+          "##",
+          "Apply"
+        ]
+      ]
+    },
+    {
+      "title": "Соответствие существующему типу",
+      "description": "Как проверить, что схема Zod соответствует существующему TypeScript-типу.",
+      "source": "https://zod.dev/api#matching-an-existing-type",
+      "category": "api",
+      "tags": [
+        "zod",
+        "api",
+        "typescript",
+        "types"
+      ],
+      "path": "knowledge/02-api/15-matching-existing-type.md",
+      "bytes": 2404,
+      "lines": 68,
+      "code_blocks": 4,
+      "headings": [
+        [
+          "##",
+          "Соответствие существующему типу"
+        ]
+      ]
+    },
+    {
+      "title": "Настройка ошибок",
+      "description": "Параметр error, локальная и глобальная настройка сообщений, интернационализация и приоритет ошибок.",
+      "source": "https://zod.dev/error-customization",
+      "category": "errors",
+      "tags": [
+        "zod",
+        "errors",
+        "messages",
+        "i18n"
+      ],
+      "path": "knowledge/03-errors/customization.md",
+      "bytes": 16719,
+      "lines": 448,
+      "code_blocks": 29,
+      "headings": [
+        [
+          "##",
+          "Параметр `error`"
+        ],
+        [
+          "##",
+          "Настройка ошибок для отдельного разбора"
+        ],
+        [
+          "###",
+          "Включение входных данных в проблемы"
+        ],
+        [
+          "##",
+          "Глобальная настройка ошибок"
+        ],
+        [
+          "##",
+          "Интернационализация"
+        ],
+        [
+          "###",
+          "Локали"
+        ],
+        [
+          "##",
+          "Приоритет ошибок"
+        ]
+      ]
+    },
+    {
+      "title": "Форматирование ошибок",
+      "description": "Утилиты treeifyError, prettifyError, formatError и flattenError для представления ошибок Zod.",
+      "source": "https://zod.dev/error-formatting",
+      "category": "errors",
+      "tags": [
+        "zod",
+        "errors",
+        "formatting"
+      ],
+      "path": "knowledge/03-errors/formatting.md",
+      "bytes": 6121,
+      "lines": 172,
+      "code_blocks": 10,
+      "headings": [
+        [
+          "##",
+          "`z.treeifyError()`"
+        ],
+        [
+          "##",
+          "`z.prettifyError()`"
+        ],
+        [
+          "##",
+          "`z.formatError()`"
+        ],
+        [
+          "####",
+          "Показать документацию"
+        ],
+        [
+          "##",
+          "`z.flattenError()`"
+        ]
+      ]
+    },
+    {
+      "title": "Кодеки",
+      "description": "Двунаправленные преобразования encode/decode, устройство кодирования и полезные кодеки.",
+      "source": "https://zod.dev/codecs",
+      "category": "integrations",
+      "tags": [
+        "zod",
+        "codecs",
+        "encode",
+        "decode"
+      ],
+      "path": "knowledge/04-integrations/codecs.md",
+      "bytes": 23042,
+      "lines": 580,
+      "code_blocks": 36,
+      "headings": [
+        [
+          "###",
+          "Инвертирование кодеков"
+        ],
+        [
+          "###",
+          "Композируемость"
+        ],
+        [
+          "###",
+          "Типобезопасные входные данные"
+        ],
+        [
+          "###",
+          "Асинхронные и безопасные варианты"
+        ],
+        [
+          "##",
+          "Как работает кодирование"
+        ],
+        [
+          "###",
+          "Кодеки"
+        ],
+        [
+          "###",
+          "Конвейеры (Pipes)"
+        ],
+        [
+          "###",
+          "Уточнения (Refinements)"
+        ],
+        [
+          "###",
+          "Значения по умолчанию и prefault"
+        ],
+        [
+          "###",
+          "Catch"
+        ],
+        [
+          "###",
+          "Stringbool"
+        ],
+        [
+          "###",
+          "Преобразования (Transforms)"
+        ],
+        [
+          "##",
+          "Полезные кодеки"
+        ],
+        [
+          "###",
+          "`stringToNumber`"
+        ],
+        [
+          "###",
+          "`stringToInt`"
+        ],
+        [
+          "###",
+          "`stringToBigInt`"
+        ],
+        [
+          "###",
+          "`numberToBigInt`"
+        ],
+        [
+          "###",
+          "`isoDatetimeToDate`"
+        ],
+        [
+          "###",
+          "`epochSecondsToDate`"
+        ],
+        [
+          "###",
+          "`epochMillisToDate`"
+        ],
+        [
+          "###",
+          "`json(schema)`"
+        ],
+        [
+          "###",
+          "`utf8ToBytes`"
+        ],
+        [
+          "###",
+          "`bytesToUtf8`"
+        ],
+        [
+          "###",
+          "`base64ToBytes`"
+        ],
+        [
+          "###",
+          "`base64urlToBytes`"
+        ],
+        [
+          "###",
+          "`hexToBytes`"
+        ],
+        [
+          "###",
+          "`stringToURL`"
+        ],
+        [
+          "###",
+          "`stringToHttpURL`"
+        ],
+        [
+          "###",
+          "`uriComponent`"
+        ]
+      ]
+    },
+    {
+      "title": "AOT-компиляция",
+      "description": "Ahead-of-time компиляция схем для горячих путей валидации: z.compile(), ограничения, CSP и бенчмарки.",
+      "source": "https://zod.dev/compile",
+      "category": "integrations",
+      "tags": [
+        "zod",
+        "compile",
+        "performance",
+        "aot"
+      ],
+      "path": "knowledge/04-integrations/compile.md",
+      "bytes": 17671,
+      "lines": 224,
+      "code_blocks": 12,
+      "headings": [
+        [
+          "##",
+          "`z.compile()`"
+        ],
+        [
+          "##",
+          "`import \"zod/compile\"`"
+        ],
+        [
+          "##",
+          "Как это работает"
+        ],
+        [
+          "##",
+          "Неподдерживаемые схемы"
+        ],
+        [
+          "##",
+          "Политика безопасности контента"
+        ],
+        [
+          "##",
+          "Размер бандла"
+        ],
+        [
+          "##",
+          "Бенчмарки"
+        ]
+      ]
+    },
+    {
+      "title": "JSON Schema",
+      "description": "Преобразование схем Zod в JSON Schema и обратно, настройка конвертации и реестры.",
+      "source": "https://zod.dev/json-schema",
+      "category": "integrations",
+      "tags": [
+        "zod",
+        "json-schema",
+        "conversion"
+      ],
+      "path": "knowledge/04-integrations/json-schema.md",
+      "bytes": 23646,
+      "lines": 645,
+      "code_blocks": 37,
+      "headings": [
+        [
+          "##",
+          "`z.fromJSONSchema()`"
+        ],
+        [
+          "##",
+          "`z.toJSONSchema()`"
+        ],
+        [
+          "###",
+          "`io`"
+        ],
+        [
+          "###",
+          "`target`"
+        ],
+        [
+          "###",
+          "`metadata`"
+        ],
+        [
+          "###",
+          "`unrepresentable`"
+        ],
+        [
+          "###",
+          "`cycles`"
+        ],
+        [
+          "###",
+          "`reused`"
+        ],
+        [
+          "###",
+          "`override`"
+        ],
+        [
+          "##",
+          "Преобразование (conversion)"
+        ],
+        [
+          "###",
+          "Строковые форматы"
+        ],
+        [
+          "###",
+          "Числовые типы"
+        ],
+        [
+          "###",
+          "Схемы объектов"
+        ],
+        [
+          "###",
+          "Схемы файлов"
+        ],
+        [
+          "###",
+          "Допустимость `null` (nullability)"
+        ],
+        [
+          "##",
+          "Реестры (registries)"
+        ]
+      ]
+    },
+    {
+      "title": "Метаданные и реестры",
+      "description": "Прикрепление и обработка метаданных схем Zod, глобальные и пользовательские реестры.",
+      "source": "https://zod.dev/metadata",
+      "category": "integrations",
+      "tags": [
+        "zod",
+        "metadata",
+        "registry"
+      ],
+      "path": "knowledge/04-integrations/metadata.md",
+      "bytes": 8950,
+      "lines": 228,
+      "code_blocks": 18,
+      "headings": [
+        [
+          "##",
+          "Реестры"
+        ],
+        [
+          "###",
+          "`.register()`"
+        ],
+        [
+          "##",
+          "Метаданные"
+        ],
+        [
+          "###",
+          "`z.globalRegistry`"
+        ],
+        [
+          "###",
+          "`.meta()`"
+        ],
+        [
+          "###",
+          "`.describe()`"
+        ],
+        [
+          "##",
+          "Пользовательские реестры"
+        ],
+        [
+          "###",
+          "Ссылка на выведенные типы"
+        ],
+        [
+          "###",
+          "Ограничение типов схем"
+        ]
+      ]
+    },
+    {
+      "title": "Руководство по миграции на Zod 4",
+      "description": "Полный список изменений и инструкция по переходу с Zod 3 на Zod 4.",
+      "source": "https://zod.dev/v4/changelog",
+      "category": "v4",
+      "tags": [
+        "zod",
+        "v4",
+        "migration",
+        "breaking-changes"
+      ],
+      "path": "knowledge/05-v4/migration.md",
+      "bytes": 34489,
+      "lines": 731,
+      "code_blocks": 50,
+      "headings": [
+        [
+          "##",
+          "Настройка ошибок"
+        ],
+        [
+          "###",
+          "параметр `message` объявлен устаревшим"
+        ],
+        [
+          "###",
+          "удалены `invalid_type_error` и `required_error`"
+        ],
+        [
+          "###",
+          "удалён `errorMap`"
+        ],
+        [
+          "##",
+          "`ZodError`"
+        ],
+        [
+          "###",
+          "обновлены форматы проблем (issues)"
+        ],
+        [
+          "###",
+          "изменён приоритет карт ошибок"
+        ],
+        [
+          "###",
+          "`.format()` объявлен устаревшим"
+        ],
+        [
+          "###",
+          "`.flatten()` объявлен устаревшим"
+        ],
+        [
+          "###",
+          "удалён `.formErrors`"
+        ],
+        [
+          "###",
+          "удалён `.errors`"
+        ],
+        [
+          "###",
+          "`.addIssue()` и `.addIssues()` объявлены устаревшими"
+        ],
+        [
+          "##",
+          "`z.number()`"
+        ],
+        [
+          "###",
+          "нет бесконечных значений"
+        ],
+        [
+          "###",
+          "`.safe()` больше не принимает числа с плавающей точкой"
+        ],
+        [
+          "###",
+          "`.int()` принимает только безопасные целые числа"
+        ],
+        [
+          "##",
+          "Обновления `z.string()`"
+        ],
+        [
+          "###",
+          "`.email()` и другие объявлены устаревшими"
+        ],
+        [
+          "###",
+          "более строгий `.uuid()`"
+        ],
+        [
+          "###",
+          "нет паддинга в `.base64url()`"
+        ],
+        [
+          "###",
+          "удалён `z.string().ip()`"
+        ],
+        [
+          "###",
+          "обновлён `z.string().ipv6()`"
+        ],
+        [
+          "###",
+          "удалён `z.string().cidr()`"
+        ],
+        [
+          "##",
+          "Обновления `z.coerce`"
+        ],
+        [
+          "##",
+          "Обновления `.default()`"
+        ],
+        [
+          "##",
+          "`z.object()`"
+        ],
+        [
+          "###",
+          "значения по умолчанию применяются внутри необязательных полей"
+        ],
+        [
+          "###",
+          "`.strict()` и `.passthrough()` объявлены устаревшими"
+        ],
+        [
+          "###",
+          "`.strip()` объявлен устаревшим"
+        ],
+        [
+          "###",
+          "удалён `.nonstrict()`"
+        ],
+        [
+          "###",
+          "удалён `.deepPartial()`"
+        ],
+        [
+          "###",
+          "изменена необязательность `z.unknown()`"
+        ],
+        [
+          "###",
+          "`.merge()` объявлен устаревшим"
+        ],
+        [
+          "##",
+          "`z.nativeEnum()` объявлен устаревшим"
+        ],
+        [
+          "##",
+          "`z.array()`"
+        ],
+        [
+          "###",
+          "изменён тип `.nonempty()`"
+        ],
+        [
+          "##",
+          "`z.promise()` объявлен устаревшим"
+        ],
+        [
+          "##",
+          "`z.function()`"
+        ],
+        [
+          "###",
+          "добавлен `.implementAsync()`"
+        ],
+        [
+          "##",
+          "`.refine()`"
+        ],
+        [
+          "###",
+          "игнорирует предикаты типов"
+        ],
+        [
+          "###",
+          "удалён `ctx.path`"
+        ],
+        [
+          "###",
+          "удалена функция в качестве второго аргумента"
+        ],
+        [
+          "##",
+          "`z.ostring()` и другие удалены"
+        ],
+        [
+          "##",
+          "`z.literal()`"
+        ],
+        [
+          "###",
+          "удалена поддержка `symbol`"
+        ],
+        [
+          "##",
+          "статические фабрики `.create()` удалены"
+        ],
+        [
+          "##",
+          "`z.record()`"
+        ],
+        [
+          "###",
+          "удалено использование с одним аргументом"
+        ],
+        [
+          "###",
+          "улучшена поддержка enum"
+        ],
+        [
+          "##",
+          "`z.intersection()`"
+        ],
+        [
+          "###",
+          "выбрасывает `Error` при конфликте слияния"
+        ],
+        [
+          "##",
+          "Внутренние изменения"
+        ],
+        [
+          "###",
+          "обновлены дженерики"
+        ],
+        [
+          "###",
+          "добавлен `z.core`"
+        ],
+        [
+          "###",
+          "перемещён `._def`"
+        ],
+        [
+          "###",
+          "удалён `ZodEffects`"
+        ],
+        [
+          "###",
+          "добавлен `ZodTransform`"
+        ],
+        [
+          "###",
+          "удалён `ZodPreprocess`"
+        ],
+        [
+          "###",
+          "удалён `ZodBranded`"
+        ]
+      ]
+    },
+    {
+      "title": "Что нового в Zod 4",
+      "description": "Release notes Zod 4: производительность, Zod Mini, метаданные, JSON Schema и другие изменения.",
+      "source": "https://zod.dev/v4",
+      "category": "v4",
+      "tags": [
+        "zod",
+        "v4",
+        "release-notes",
+        "performance"
+      ],
+      "path": "knowledge/05-v4/release-notes.md",
+      "bytes": 36413,
+      "lines": 909,
+      "code_blocks": 49,
+      "headings": [
+        [
+          "##",
+          "Версионирование"
+        ],
+        [
+          "##",
+          "Зачем нужна новая мажорная версия?"
+        ],
+        [
+          "##",
+          "Бенчмарки"
+        ],
+        [
+          "###",
+          "Парсинг строк в 14 раз быстрее"
+        ],
+        [
+          "###",
+          "Парсинг массивов в 7 раз быстрее"
+        ],
+        [
+          "###",
+          "Парсинг объектов в 6.5 раза быстрее"
+        ],
+        [
+          "##",
+          "Сокращение числа инстанциаций `tsc` в 100 раз"
+        ],
+        [
+          "##",
+          "Сокращение базового бандла в 2 раза"
+        ],
+        [
+          "##",
+          "Представляем Zod Mini"
+        ],
+        [
+          "###",
+          "Сокращение базового бандла в 6.6 раза"
+        ],
+        [
+          "##",
+          "Метаданные"
+        ],
+        [
+          "###",
+          "Глобальный реестр"
+        ],
+        [
+          "###",
+          "`.meta()`"
+        ],
+        [
+          "##",
+          "Преобразование в JSON Schema"
+        ],
+        [
+          "##",
+          "Рекурсивные объекты"
+        ],
+        [
+          "##",
+          "Схемы файлов"
+        ],
+        [
+          "##",
+          "Интернационализация"
+        ],
+        [
+          "##",
+          "Красивое форматирование ошибок"
+        ],
+        [
+          "##",
+          "Форматы строк верхнего уровня"
+        ],
+        [
+          "###",
+          "Пользовательское регулярное выражение для email"
+        ],
+        [
+          "##",
+          "Типы шаблонных литералов"
+        ],
+        [
+          "##",
+          "Числовые форматы"
+        ],
+        [
+          "##",
+          "Stringbool"
+        ],
+        [
+          "##",
+          "Упрощённая настройка ошибок"
+        ],
+        [
+          "##",
+          "Обновлённый `z.discriminatedUnion()`"
+        ],
+        [
+          "##",
+          "Несколько значений в `z.literal()`"
+        ],
+        [
+          "##",
+          "Уточнения хранятся внутри схем"
+        ],
+        [
+          "###",
+          "`.overwrite()`"
+        ],
+        [
+          "##",
+          "Расширяемая основа: `zod/v4/core`"
+        ],
+        [
+          "##",
+          "Заключение"
+        ]
+      ]
+    },
+    {
+      "title": "Версионирование",
+      "description": "Стратегия версионирования Zod 4 и совместимость между версиями.",
+      "source": "https://zod.dev/v4/versioning",
+      "category": "v4",
+      "tags": [
+        "zod",
+        "v4",
+        "versioning",
+        "compatibility"
+      ],
+      "path": "knowledge/05-v4/versioning.md",
+      "bytes": 14185,
+      "lines": 108,
+      "code_blocks": 3,
+      "headings": [
+        [
+          "###",
+          "**Обновление — 8 июля 2025 года**"
+        ],
+        [
+          "####",
+          "Некоторые заметки о версионировании подпутей"
+        ],
+        [
+          "##",
+          "Версионирование в Zod 4"
+        ],
+        [
+          "##",
+          "Почему?"
+        ],
+        [
+          "###",
+          "Почему библиотеки не могут просто поддерживать v3 и v4 одновременно?"
+        ]
+      ]
+    },
+    {
+      "title": "Zod Core",
+      "description": "Минимальное ядро Zod для создания собственных реализаций: схемы, интерфейсы, проверки и ошибки.",
+      "source": "https://zod.dev/packages/core",
+      "category": "packages",
+      "tags": [
+        "zod",
+        "packages",
+        "zod-core",
+        "internals"
+      ],
+      "path": "knowledge/06-packages/core.md",
+      "bytes": 14226,
+      "lines": 423,
+      "code_blocks": 17,
+      "headings": [
+        [
+          "##",
+          "Схемы"
+        ],
+        [
+          "####",
+          "Диаграмма наследования"
+        ],
+        [
+          "##",
+          "Внутреннее устройство"
+        ],
+        [
+          "##",
+          "Разбор (Parsing)"
+        ],
+        [
+          "##",
+          "Проверки (Checks)"
+        ],
+        [
+          "##",
+          "Ошибки"
+        ],
+        [
+          "##",
+          "Проблемы (Issues)"
+        ]
+      ]
+    },
+    {
+      "title": "Zod Mini",
+      "description": "Древовидно-встряхиваемый (tree-shakable) вариант Zod для минимального размера бандла.",
+      "source": "https://zod.dev/packages/mini",
+      "category": "packages",
+      "tags": [
+        "zod",
+        "packages",
+        "zod-mini",
+        "tree-shaking"
+      ],
+      "path": "knowledge/06-packages/mini.md",
+      "bytes": 12496,
+      "lines": 257,
+      "code_blocks": 16,
+      "headings": [
+        [
+          "##",
+          "Древовидное встряхивание (tree-shaking)"
+        ],
+        [
+          "##",
+          "Когда (не) стоит использовать Zod Mini"
+        ],
+        [
+          "###",
+          "DX"
+        ],
+        [
+          "###",
+          "Разработка на бэкенде"
+        ],
+        [
+          "###",
+          "Скорость интернета"
+        ],
+        [
+          "##",
+          "`ZodMiniType`"
+        ],
+        [
+          "###",
+          "`.parse`"
+        ],
+        [
+          "###",
+          "`.check()`"
+        ],
+        [
+          "###",
+          "`.register()`"
+        ],
+        [
+          "###",
+          "`.brand()`"
+        ],
+        [
+          "###",
+          "`.clone(def)`"
+        ],
+        [
+          "##",
+          "Отсутствие локали по умолчанию"
+        ]
+      ]
+    },
+    {
+      "title": "Пакет Zod",
+      "description": "Флагманский пакет Zod: баланс удобства разработки и размера бандла.",
+      "source": "https://zod.dev/packages/zod",
+      "category": "packages",
+      "tags": [
+        "zod",
+        "packages",
+        "zod-classic"
+      ],
+      "path": "knowledge/06-packages/zod.md",
+      "bytes": 2601,
+      "lines": 81,
+      "code_blocks": 3,
+      "headings": []
+    },
+    {
+      "title": "Стипендия Clerk и будущее Zod",
+      "description": "О финансировании open source, стипендии Clerk и планах развития Zod 4.",
+      "source": "https://zod.dev/blog/clerk-fellowship",
+      "category": "blog",
+      "tags": [
+        "zod",
+        "blog",
+        "funding",
+        "open-source"
+      ],
+      "path": "knowledge/07-blog/clerk-fellowship.md",
+      "bytes": 11803,
+      "lines": 68,
+      "code_blocks": 0,
+      "headings": [
+        [
+          "##",
+          "На подходе: Zod 4"
+        ],
+        [
+          "##",
+          "Как финансируется Zod сейчас"
+        ],
+        [
+          "##",
+          "Стипендия Clerk"
+        ],
+        [
+          "##",
+          "OSS, модели финансирования и эксперименты"
+        ]
+      ]
+    },
+    {
+      "title": "Как устроен класс схемы Zod",
+      "description": "Разбор внутреннего устройства классов схем Zod на основе композируемых typesafe-трейтов.",
+      "source": "https://zod.dev/blog/how-a-zod-schema-class-is-built",
+      "category": "blog",
+      "tags": [
+        "zod",
+        "blog",
+        "internals",
+        "classes"
+      ],
+      "path": "knowledge/07-blog/how-a-zod-schema-class-is-built.md",
+      "bytes": 5322,
+      "lines": 109,
+      "code_blocks": 7,
+      "headings": []
+    },
+    {
+      "title": "Представляем z.compile()",
+      "description": "Как работает AOT-компиляция схем Zod и какие ускорения она даёт.",
+      "source": "https://zod.dev/blog/introducing-z-compile",
+      "category": "blog",
+      "tags": [
+        "zod",
+        "blog",
+        "compile",
+        "performance"
+      ],
+      "path": "knowledge/07-blog/introducing-z-compile.md",
+      "bytes": 10353,
+      "lines": 161,
+      "code_blocks": 10,
+      "headings": [
+        [
+          "##",
+          "Как это работает"
+        ],
+        [
+          "##",
+          "Скомпилируйте всё!"
+        ],
+        [
+          "##",
+          "Ускорения"
+        ],
+        [
+          "##",
+          "Компромиссы"
+        ],
+        [
+          "##",
+          "Попробуйте"
+        ]
+      ]
+    },
+    {
+      "title": "Сокращение потребления памяти",
+      "description": "Как в Zod уменьшили потребление памяти схемами и что показали замеры.",
+      "source": "https://zod.dev/blog/reducing-memory-footprint",
+      "category": "blog",
+      "tags": [
+        "zod",
+        "blog",
+        "memory",
+        "performance"
+      ],
+      "path": "knowledge/07-blog/reducing-memory-footprint.md",
+      "bytes": 8701,
+      "lines": 111,
+      "code_blocks": 4,
+      "headings": [
+        [
+          "##",
+          "Проблема"
+        ],
+        [
+          "##",
+          "Решение"
+        ],
+        [
+          "##",
+          "Результаты"
+        ],
+        [
+          "##",
+          "Собственные свойства и V8"
+        ],
+        [
+          "##",
+          "Как это измерить"
+        ]
+      ]
+    },
+    {
+      "title": "Zod 4.5: исправления и коммиты",
+      "description": "Список исправлений ошибок и ссылки на коммиты релиза Zod 4.5.",
+      "source": "https://zod.dev/blog/zod-4-5",
+      "category": "blog",
+      "tags": [
+        "zod",
+        "blog",
+        "zod-4-5",
+        "bugfixes"
+      ],
+      "path": "knowledge/07-blog/zod-4-5-bugfixes.md",
+      "bytes": 51183,
+      "lines": 228,
+      "code_blocks": 4,
+      "headings": [
+        [
+          "##",
+          "Исправления ошибок"
+        ],
+        [
+          "###",
+          "⚠️ `z.iso.datetime()` требует секунды"
+        ],
+        [
+          "###",
+          "⚠️ Длина строки считается в кодовых точках"
+        ],
+        [
+          "###",
+          "⚠️ Ключи record и пересечения соответствуют TypeScript"
+        ],
+        [
+          "###",
+          "⚠️ `__proto__` всегда удаляется"
+        ],
+        [
+          "###",
+          "⚠️ Более строгие строковые форматы"
+        ],
+        [
+          "##",
+          "Коммиты"
+        ]
+      ]
+    },
+    {
+      "title": "Что нового в Zod 4.5",
+      "description": "Обзор возможностей Zod 4.5: z.compile(), z.creditCard(), deepPartial, toZod, дискриминированные объединения, память и другое.",
+      "source": "https://zod.dev/blog/zod-4-5",
+      "category": "blog",
+      "tags": [
+        "zod",
+        "blog",
+        "zod-4-5",
+        "release"
+      ],
+      "path": "knowledge/07-blog/zod-4-5.md",
+      "bytes": 19422,
+      "lines": 311,
+      "code_blocks": 20,
+      "headings": [
+        [
+          "##",
+          "`z.compile()`"
+        ],
+        [
+          "###",
+          "Как это работает"
+        ],
+        [
+          "###",
+          "`import \"zod/compile\"`"
+        ],
+        [
+          "##",
+          "`z.creditCard()`"
+        ],
+        [
+          "##",
+          "`z.deepPartial()`"
+        ],
+        [
+          "##",
+          "`.exactPartial()`"
+        ],
+        [
+          "##",
+          "`z.input()` / `z.output()`"
+        ],
+        [
+          "##",
+          "`z.toZod<T>()`"
+        ],
+        [
+          "##",
+          "`z.getDiscriminatedOption()`"
+        ],
+        [
+          "##",
+          "Циклические входные данные"
+        ],
+        [
+          "##",
+          "Сокращение памяти схем в 9 раз"
+        ],
+        [
+          "##",
+          "Более быстрые ошибки"
+        ],
+        [
+          "##",
+          "Символьные ключи в `z.object()`"
+        ]
+      ]
+    },
+    {
+      "title": "Zod 4.6: исправления и коммиты",
+      "description": "Список исправлений ошибок и ссылки на коммиты релиза Zod 4.6.",
+      "source": "https://zod.dev/blog/zod-4-6",
+      "category": "blog",
+      "tags": [
+        "zod",
+        "blog",
+        "zod-4-6",
+        "bugfixes"
+      ],
+      "path": "knowledge/07-blog/zod-4-6-bugfixes.md",
+      "bytes": 29258,
+      "lines": 176,
+      "code_blocks": 7,
+      "headings": [
+        [
+          "##",
+          "Исправления ошибок"
+        ],
+        [
+          "###",
+          "⚠️ Карты ошибок выполняются при первом чтении `error`"
+        ],
+        [
+          "###",
+          "⚠️ `z.emoji()` отвергает строки только из компонентов"
+        ],
+        [
+          "###",
+          "⚠️ Параметры (options) числового перечисления больше не включают обратные отображения"
+        ],
+        [
+          "###",
+          "⚠️ Шаблоны base64"
+        ],
+        [
+          "###",
+          "⚠️ Шаблон email лишился опережающих проверок"
+        ],
+        [
+          "###",
+          "⚠️ Цепочки проверок больше не перезаписывают друг друга в JSON Schema"
+        ],
+        [
+          "###",
+          "⚠️ Элементы метаданных материализуются при первом чтении"
+        ],
+        [
+          "##",
+          "Коммиты"
+        ]
+      ]
+    },
+    {
+      "title": "Что нового в Zod 4.6",
+      "description": "Обзор Zod 4.6: validate(), z.properties(), fromJSONSchema(), z.iban(), withParser(), локализация и оптимизации.",
+      "source": "https://zod.dev/blog/zod-4-6",
+      "category": "blog",
+      "tags": [
+        "zod",
+        "blog",
+        "zod-4-6",
+        "release"
+      ],
+      "path": "knowledge/07-blog/zod-4-6.md",
+      "bytes": 14356,
+      "lines": 198,
+      "code_blocks": 14,
+      "headings": [
+        [
+          "##",
+          "`.validate()`"
+        ],
+        [
+          "####",
+          "Без компиляции"
+        ],
+        [
+          "##",
+          "`z.properties()`"
+        ],
+        [
+          "##",
+          "`fromJSONSchema()`"
+        ],
+        [
+          "##",
+          "`z.iban()`"
+        ],
+        [
+          "##",
+          "`z.withParser()`"
+        ],
+        [
+          "##",
+          "Таджикская локаль"
+        ],
+        [
+          "##",
+          "Более быстрый CommonJS"
+        ],
+        [
+          "##",
+          "Более быстрое отклонение в `z.url()`"
+        ],
+        [
+          "##",
+          "Удержание памяти в рекурсивных схемах"
+        ]
+      ]
+    }
+  ],
+  "total_documents": 39,
+  "total_bytes": 525849,
+  "suggested_chunking": {
+    "strategy": "markdown-headings",
+    "max_chars": 1500,
+    "overlap_chars": 150,
+    "keep_code_blocks": true,
+    "prepend_metadata": [
+      "title",
+      "category",
+      "source"
+    ]
+  }
+}
