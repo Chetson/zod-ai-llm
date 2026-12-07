@@ -1,10 +1,12 @@
 SHELL := /bin/bash
 COMPOSE ?= docker compose
 
-.PHONY: help env db redis up down reset logs psql init index stats search chat api-dev install test chunk
+.PHONY: help env local-env models db redis up down reset logs psql init index stats search chat api-dev install test chunk
 
 help:
-	@echo "make env       — создать .env из .env.example"
+	@echo "make env       — создать .env из облачного .env.example"
+	@echo "make local-env — переключить .env на локальный Ollama-профиль"
+	@echo "make models    — скачать qwen3:1.7b, qwen2.5:7b, bge-m3"
 	@echo "make db        — поднять PostgreSQL/pgvector"
 	@echo "make redis     — поднять Redis"
 	@echo "make up        — собрать и запустить db + redis + api"
@@ -24,6 +26,16 @@ help:
 env:
 	@test -f .env || cp .env.example .env
 	@echo "Файл .env готов. Добавьте OPENCODE_API_KEY."
+
+local-env:
+	@test ! -f .env || cp .env .env.bak
+	cp .env.local.example .env
+	@echo "Локальный Ollama-профиль активирован. Запустите: make models"
+
+models:
+	ollama pull qwen3:1.7b
+	ollama pull qwen2.5:7b
+	ollama pull bge-m3
 
 db:
 	$(COMPOSE) up -d db
@@ -74,4 +86,4 @@ test:
 	.venv/bin/pytest -q
 
 api-dev:
-	.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+	LLM_OLLAMA_BASE_URL=http://localhost:11434 EMBEDDING_BASE_URL=http://localhost:11434/v1 .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000

@@ -11,42 +11,24 @@ from app.search import chunk_count, vector_search
 
 logger = logging.getLogger(__name__)
 
-CATEGORIES = (
-    "getting-started",
-    "api",
-    "errors",
-    "integrations",
-    "v4",
-    "packages",
-    "blog",
-)
-
 
 @tool
-async def search_knowledge(
-    query: str,
-    category: str | None = None,
-    limit: int = 5,
-) -> str:
+async def search_knowledge(query: str, limit: int = 6) -> str:
     """Ищет фрагменты русскоязычной документации Zod 4 в векторной базе.
 
     Используй этот инструмент для любых вопросов о Zod: схемы, методы, ошибки,
     JSON Schema, codecs, z.compile, миграция с v3, пакеты zod/mini/core.
+    Всегда запрашивай 5–8 фрагментов, чтобы у редактора был полный контекст.
 
     Args:
         query: Поисковый запрос на русском языке, кратко и по делу.
-        category: Необязательный фильтр: getting-started, api, errors,
-            integrations, v4, packages, blog.
-        limit: Сколько фрагментов вернуть (1–8).
+        limit: Сколько фрагментов вернуть (5–8).
     """
     query = query.strip()
     if not query:
         return json.dumps({"error": "Пустой поисковый запрос"}, ensure_ascii=False)
 
-    limit = max(1, min(int(limit), 8))
-    category = category.strip() if category and category.strip() else None
-    if category and category not in CATEGORIES:
-        category = None
+    limit = max(5, min(int(limit), 8))
 
     try:
         async with SessionFactory() as session:
@@ -70,7 +52,6 @@ async def search_knowledge(
                 session,
                 query_vector,
                 limit=limit,
-                category=category,
             )
     except EmbeddingError as exc:
         logger.warning("search_knowledge: embedding error: %s", exc)
@@ -101,7 +82,6 @@ async def search_knowledge(
     return json.dumps(
         {
             "query": query,
-            "category": category,
             "count": len(results),
             "results": results,
         },

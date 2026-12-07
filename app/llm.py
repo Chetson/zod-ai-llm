@@ -3,6 +3,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from langchain_core.language_models import BaseChatModel
+from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
 
 from app.config import Settings, settings
@@ -39,15 +41,15 @@ class ReasoningChatOpenAI(ChatOpenAI):
         if not choices:
             return generation_chunk
         delta = choices[0].get("delta") or {}
-        reasoning = delta.get("reasoning_content")
-        if not isinstance(reasoning, str) or not reasoning:
-            return generation_chunk
-
         message = generation_chunk.message
-        previous = message.additional_kwargs.get("reasoning_content", "")
-        message.additional_kwargs["reasoning_content"] = (
-            f"{previous}{reasoning}" if isinstance(previous, str) else reasoning
-        )
+        for field in ("reasoning_content", "reasoning", "thinking"):
+            reasoning = delta.get(field)
+            if not isinstance(reasoning, str) or not reasoning:
+                continue
+            previous = message.additional_kwargs.get(field, "")
+            message.additional_kwargs[field] = (
+                f"{previous}{reasoning}" if isinstance(previous, str) else reasoning
+            )
         return generation_chunk
 
 
@@ -93,8 +95,9 @@ def _base_kwargs(config: Settings, *, role: str, session_id: str) -> dict[str, A
         "stream_usage": not non_streaming,
         "timeout": config.llm_request_timeout_seconds,
         "max_retries": 2,
-        "default_headers": {"x-opencode-session": session_id},
     }
+    if "opencode.ai" in config.llm_base_url:
+        kwargs["default_headers"] = {"x-opencode-session": session_id}
     if is_eval:
         if config.eval_reasoning_effort:
             kwargs["reasoning_effort"] = config.eval_reasoning_effort
@@ -113,26 +116,78 @@ def _base_kwargs(config: Settings, *, role: str, session_id: str) -> dict[str, A
     return kwargs
 
 
-def build_lead_model(config: Settings = settings, *, session_id: str) -> ChatOpenAI:
-    return ReasoningChatOpenAI(**_base_kwargs(config, role="lead", session_id=session_id))
+def _reasoning_enabled(effort: str | None) -> bool:
+    if not effort:
+        return False
+    return effort.strip().lower() not in {"none", "off", "false", "0"}
 
 
-def build_formatter_model(config: Settings = settings, *, session_id: str) -> ChatOpenAI:
-    return ReasoningChatOpenAI(
-        **_base_kwargs(config, role="formatter", session_id=session_id)
-    )
+def _ollama_kwargs(config: Settings, *, role: str) -> dict[str, Any]:
+    models = {
+        "lead": config.llm_lead_model,
+        "formatter": config.llm_formatter_model,
+        "eval": config.eval_model,
+        "summary": config.llm_summary_model,
+    }
+    is_eval = role == "eval"
+    is_summary = role == "summary"
+    if is_eval:
+        effort = config.eval_reasoning_effort
+        num_predict = config.eval_max_output_tokens
+        temperature = config.eval_temperature
+    elif is_summary:
+        effort = config.llm_summary_reasoning_effort
+        num_predict = config.llm_summary_max_output_tokens
+        temperature = 0.2
+    else:
+        effort = (
+            config.llm_lead_reasoning_effort
+            if role == "lead"
+            else config.llm_formatter_reasoning_effort
+        )
+        num_predict = config.llm_max_output_tokens
+        temperature = config.llm_temperature
+
+    kwargs: dict[str, Any] = {
+        "model": models[role],
+        "base_url": config.llm_ollama_base_url,
+        "num_ctx": config.llm_num_ctx,
+        "num_predict": num_predict,
+        "temperature": temperature,
+        "reasoning": _reasoning_enabled(effort),
+        "keep_alive": config.llm_keep_alive,
+        "validate_model_on_init": False,
+    }
+    if is_eval:
+        kwargs["format"] = "json"
+    return kwargs
 
 
-def build_eval_model(config: Settings = settings, *, session_id: str) -> ChatOpenAI:
-    return ReasoningChatOpenAI(
-        **_base_kwargs(config, role="eval", session_id=session_id)
-    )
+def _build_model(
+    config: Settings,
+    *,
+    role: str,
+    session_id: str,
+) -> BaseChatModel:
+    if config.llm_provider.strip().lower() == "ollama":
+        return ChatOllama(**_ollama_kwargs(config, role=role))
+    return ReasoningChatOpenAI(**_base_kwargs(config, role=role, session_id=session_id))
 
 
-def build_summary_model(config: Settings = settings, *, session_id: str) -> ChatOpenAI:
-    return ReasoningChatOpenAI(
-        **_base_kwargs(config, role="summary", session_id=session_id)
-    )
+def build_lead_model(config: Settings = settings, *, session_id: str) -> BaseChatModel:
+    return _build_model(config, role="lead", session_id=session_id)
+
+
+def build_formatter_model(config: Settings = settings, *, session_id: str) -> BaseChatModel:
+    return _build_model(config, role="formatter", session_id=session_id)
+
+
+def build_eval_model(config: Settings = settings, *, session_id: str) -> BaseChatModel:
+    return _build_model(config, role="eval", session_id=session_id)
+
+
+def build_summary_model(config: Settings = settings, *, session_id: str) -> BaseChatModel:
+    return _build_model(config, role="summary", session_id=session_id)
 
 
 def message_text(message: Any) -> str:
@@ -167,7 +222,7 @@ def message_reasoning(message: Any) -> str:
                 return value
 
     extra = getattr(message, "additional_kwargs", None) or {}
-    for key in ("reasoning_content", "reasoning"):
+    for key in ("reasoning_content", "reasoning", "thinking"):
         value = extra.get(key)
         if isinstance(value, str) and value:
             return value

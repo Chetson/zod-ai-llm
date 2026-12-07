@@ -8,3 +8,5 @@ venv/
 build/
 .pytest_cache/
 .ruff_cache/
+.env.bak
+.env.bak.*

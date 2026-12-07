@@ -55,6 +55,13 @@ services:
       SESSION_SUMMARY_TRIGGER: ${SESSION_SUMMARY_TRIGGER:-12}
       SESSION_KEEP_RECENT: ${SESSION_KEEP_RECENT:-8}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://opencode.ai/inference/go/openai/v1}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_OLLAMA_BASE_URL: ${LLM_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      LLM_NUM_CTX: ${LLM_NUM_CTX:-16384}
+      LLM_KEEP_ALIVE: ${LLM_KEEP_ALIVE:-30m}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen3-embedding-8b}
       EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
       EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-https://opencode.ai/inference/go/openai/v1}
@@ -86,6 +93,8 @@ services:
     volumes:
       - ./knowledge:/app/knowledge:ro
       - ./build:/app/build
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy

@@ -9,7 +9,7 @@ knowledge/*.md
       │  app.chunking
       ▼
 build/chunks.jsonl
-      │  app.indexer + OpenCode Go (qwen3-embedding-8b)
+      │  app.indexer + Ollama (bge-m3)
       ▼
 PostgreSQL 17 + pgvector (halfvec 1024, HNSW cosine)
       │  SQLAlchemy async
@@ -17,17 +17,17 @@ PostgreSQL 17 + pgvector (halfvec 1024, HNSW cosine)
 FastAPI  /api/search  /api/stats  /api/chat/*
       │
       ├─ Redis 7: история сессии, summary, TTL, lock
-      ├─ LangChain lead: hy4-flash + tool search_knowledge
-      ├─ LangChain formatter: glm-5.3-flash
-      └─ LangChain eval: gpt-6-luna (только для RAG-ответов) → /chat
+      ├─ LangChain lead: qwen3:1.7b + tool search_knowledge
+      ├─ LangChain formatter: qwen2.5:7b
+      └─ LangChain eval: qwen3:1.7b (JSON, только для RAG-ответов) → /chat
 ```
 
 - **БД:** PostgreSQL с расширением `vector`, контейнер `pgvector/pgvector:pg17`.
-- **Векторы:** `qwen3-embedding-8b`, 1024 измерения (MRL), `halfvec`, HNSW cosine.
+- **Векторы:** `bge-m3` (Ollama), 1024 измерения, `halfvec`, HNSW cosine.
 - **Память диалогов:** Redis 7 (`zod-kb-redis`) — история сессии, summary старых сообщений, TTL и распределённые lock'и.
 - **API:** FastAPI + SQLAlchemy 2 (async, asyncpg) + redis.asyncio.
 - **Индексация:** CLI `zod-kb index`; повторно отправляет в embedding API только новые или изменившиеся чанки.
-- **LLM-слой:** ведущая модель `hy4-flash` решает, когда вызвать RAG-инструмент; `glm-5.3-flash` оформляет ответ; `gpt-6-luna` проверяет RAG-ответ на выдумки. Все — через OpenCode Go.
+- **LLM-слой:** локальные модели Ollama. `qwen3:1.7b` решает, когда вызвать RAG-инструмент; `qwen2.5:7b` оформляет ответ; `qwen3:1.7b` проверяет RAG-ответ на выдумки в JSON-режиме. Облачный профиль OpenCode Go сохранён как альтернатива.
 
 ## Что внутри
 
@@ -51,14 +51,24 @@ docker/initdb/         # CREATE EXTENSION vector при первом старт�
 compose.yaml           # db + redis + api
 ```
 
-## Быстрый старт (Docker)
+## Быстрый старт (локальные модели, Docker)
+
+Нужен установленный [Ollama](https://ollama.com) и свободные порты `8000`, `5433`, `6380`.
+
+```sh
+make local-env   # .env с локальным Ollama-профилем
+make models      # qwen3:1.7b + qwen2.5:7b + bge-m3
+make up          # PostgreSQL + Redis + API
+make index       # эмбеддинги bge-m3 в pgvector
+curl localhost:8000/health
+```
+
+Облачный профиль OpenCode Go:
 
 ```sh
 cp .env.example .env
-# откройте .env и задайте OPENCODE_API_KEY
-make up          # собрать и запустить PostgreSQL + API
-make index       # нарезать документы и залить эмбеддинги
-curl localhost:8000/health
+# задайте OPENCODE_API_KEY
+make up && make index
 ```
 
 - Веб-чат: <http://localhost:8000/chat> (`make chat`)
@@ -75,15 +85,17 @@ curl localhost:8000/health
 
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
-| `OPENCODE_API_KEY` | — | ключ OpenCode Go для embeddings и LLM |
-| `EMBEDDING_MODEL` | `qwen3-embedding-8b` | модель эмбеддингов |
-| `EMBEDDING_DIMENSIONS` | `1024` | размерность вектора (MRL 32–4096) |
-| `EMBEDDING_BASE_URL` | `https://opencode.ai/inference/go/openai/v1` | OpenAI-совместимый endpoint |
-| `EMBEDDING_BATCH_SIZE` | `32` | размер батча при индексации |
-| `LLM_LEAD_MODEL` | `hy4-flash` | ведущая модель (дешевле всех платных с tools) |
-| `LLM_FORMATTER_MODEL` | `glm-5.3-flash` | модель-редактор финального ответа |
+| `LLM_PROVIDER` | `openai` / `ollama` | провайдер LLM: OpenCode Go или локальный Ollama |
+| `LLM_OLLAMA_BASE_URL` | `http://host.docker.internal:11434` | native-адрес Ollama |
+| `LLM_NUM_CTX` | `16384` | контекст Ollama (важно для RAG-фрагментов) |
+| `OPENCODE_API_KEY` | — | ключ OpenCode Go для облачного профиля |
+| `EMBEDDING_MODEL` | `bge-m3` (локально) | модель эмбеддингов |
+| `EMBEDDING_DIMENSIONS` | `1024` | размерность вектора |
+| `EMBEDDING_BASE_URL` | `http://host.docker.internal:11434/v1` | OpenAI-совместимый embeddings endpoint |
+| `LLM_LEAD_MODEL` | `qwen3:1.7b` | ведущая модель с tools |
+| `LLM_FORMATTER_MODEL` | `qwen2.5:7b` | редактор ответа |
 | `EVAL_ENABLED` | `true` | включить проверку RAG-ответов |
-| `EVAL_MODEL` | `gpt-6-luna` | независимый судья для проверки на выдумки |
+| `EVAL_MODEL` | `qwen3:1.7b` | судья для проверки на выдумки |
 | `EVAL_MIN_CONFIDENCE` | `0.65` | минимальная уверенность для pass |
 | `LLM_LEAD_REASONING_EFFORT` | `high` | reasoning ведущей модели (виден в веб-чате) |
 | `LLM_AGENT_MAX_STEPS` | `3` | максимум шагов агента с инструментами |
@@ -93,11 +105,11 @@ curl localhost:8000/health
 | `SESSION_MAX_MESSAGES` | `200` | жёсткий предел сообщений в Redis |
 | `SESSION_SUMMARY_TRIGGER` | `12` | после скольких сообщений сжимать историю |
 | `SESSION_KEEP_RECENT` | `8` | сколько последних сообщений оставлять после summary |
-| `LLM_SUMMARY_MODEL` | `hy4-flash` | модель для сжатия истории |
+| `LLM_SUMMARY_MODEL` | `qwen3:1.7b` | модель для сжатия истории |
 | `API_AUTH_TOKEN` | пусто | если задан, `/api/*` требует `X-API-Key` |
 | `CORS_ORIGINS` | `*` | список origins через запятую |
 
-`qwen3-embedding-8b` поддерживает MRL и по умолчанию запрашивается 1024 измерения — этого достаточно для HNSW-индекса. Чтобы сохранить полные 4096 измерений, задайте `EMBEDDING_DIMENSIONS=4096`: тип `halfvec` это выдержит, но HNSW для 4096 не создаётся (лимит 4000), поиск станет последовательным. При смене размерности пересоздайте схему:
+`bge-m3` возвращает 1024 измерения — этого достаточно для HNSW. В облачном профиле `qwen3-embedding-8b` тоже запрашивается в 1024 (MRL). Если меняете размерность на 4096, HNSW для `halfvec` не создаётся (лимит 4000) и поиск станет последовательным; при смене размерности пересоздайте схему:
 
 ```sh
 docker compose run --rm api zod-kb init-db --recreate
@@ -133,17 +145,50 @@ docker compose run --rm api zod-kb init-db --recreate
 
 Полезные флаги: `--dry-run`, `--limit N`, `--batch-size N`, `--rebuild`, `--no-prune`, `--json`.
 
+## Локальные модели (Ollama)
+
+Профиль рассчитан на небольшую память. Проверено на Apple M2 Pro / 32 ГБ; с 16 ГБ тоже должно работать.
+
+| Модель | Роль | Размер на диске | RAM при ctx=16384 |
+|---|---|---|---|
+| `qwen3:1.7b` | lead + eval + summary | 1.4 GB | ~3.0 GB |
+| `qwen2.5:7b` | formatter | 4.7 GB | ~5.6 GB |
+| `bge-m3` | embeddings, 1024d | 1.2 GB | ~0.7 GB |
+
+Итого около **7.3 ГБ на диске** и **9–10 ГБ RAM** при загруженных моделях. Ollama выгружает неиспользуемые модели по `LLM_KEEP_ALIVE`.
+
+Почему именно так:
+
+- `qwen3:1.7b` поддерживает tools и thinking — этого достаточно для решения «идти в RAG или нет» и для JSON-проверки.
+- `qwen2.5:7b` без thinking заметно точнее пишет технический русский текст; на роль редактора 3B-модель путала детали API.
+- `bge-m3` — компактная многоязычная embedding-модель на 1024 измерения; схема pgvector осталась прежней.
+- `LLM_NUM_CTX=16384` обязателен: дефолтные 4096 Ollama обрезают 6–8 фрагментов документации.
+
+Скорость на M2 Pro: простой ответ — 5–15 с, RAG-ответ с eval — 35–55 с. Если нужен более быстрый, но менее точный редактор: `ollama pull qwen2.5:3b` и `LLM_FORMATTER_MODEL=qwen2.5:3b`. При смене embedding-модели `zod-kb index` автоматически переэмбеддирует все чанки.
+
+При запуске API без Docker (`make api-dev`) замените `host.docker.internal` в `LLM_OLLAMA_BASE_URL` и `EMBEDDING_BASE_URL` на `localhost` — Makefile делает это автоматически.
+
+Полезные команды:
+
+```sh
+ollama list          # модели на диске
+ollama ps            # загруженные модели и контекст
+ollama stop qwen3:4b # выгрузить ненужную модель
+```
+
+Если нужен запас качества, можно попробовать `qwen3:4b` для formatter/lead, но он заметно медленнее из-за thinking; для eval он оказался не лучше 1.7B при большем времени.
+
 ## LLM-слой и веб-чат
 
 Откройте <http://localhost:8000/chat> после `make up` и `make index`.
 
 Как устроен ход ответа:
 
-1. **Ведущая модель** `hy4-flash` (самая дешёвая платная модель Go с поддержкой tools, $0.07/$0.281 за 1M токенов) получает системный промпт и историю диалога.
-2. Если вопрос про Zod, она вызывает инструмент `search_knowledge` — он делает embedding запроса через `qwen3-embedding-8b` и ищет в pgvector.
-3. Агент может сделать до `LLM_AGENT_MAX_STEPS` шагов и несколько поисковых запросов.
-4. Затем **вторая модель** `glm-5.3-flash` ($0.15/$0.5 за 1M) получает вопрос, выжимку и найденные фрагменты и оформляет финальный Markdown-ответ.
-5. Если ответ строился по базе знаний, **eval-модель** `gpt-6-luna` ($0.10/$0.5 за 1M) сверяет факты в ответе с найденными фрагментами и возвращает JSON-вердикт: `grounded`, `confidence`, `unsupported_claims`, `reason`.
+1. **Ведущая модель** `qwen3:1.7b` с thinking и tools получает системный промпт и историю диалога.
+2. Если вопрос про Zod, она вызывает инструмент `search_knowledge` — он делает embedding запроса через `bge-m3` и ищет в pgvector.
+3. Агент может сделать до `LLM_AGENT_MAX_STEPS` шагов и несколько поисковых запросов; инструмент всегда возвращает 5–8 фрагментов.
+4. Затем **редактор** `qwen2.5:7b` без thinking получает вопрос, выжимку и найденные фрагменты и оформляет финальный Markdown-ответ.
+5. Если ответ строился по базе знаний, **eval-модель** `qwen3:1.7b` в JSON-режиме сверяет факты с фрагментами и возвращает `grounded`, `confidence`, `unsupported_claims`, `reason`.
 6. Если ведущая модель **не обращалась к базе** (свободный ответ, приветствие, общий вопрос), eval **не запускается** — ответ отдаётся как есть.
 7. В веб-интерфейсе потоком видны: статусы, reasoning ведущей модели и редактора, вызовы инструмента, результаты поиска, черновик исследования, вердикт eval и финальный ответ.
 8. Код в ответах подсвечивается **highlight.js** (тема `github-dark`), в углу блока показывается язык (`ts`, `sh`, `json` и т. д.). `marked`, `DOMPurify` и `highlight.js` лежат локально в `app/static/vendor/` — CDN не используется.
@@ -167,7 +212,7 @@ Eval считается пройденным, если `grounded=true`, `confide
 | `done` | время, модели, usage, `evaluation` |
 | `error` | ошибка |
 
-Модели и промпты настраиваются через `LLM_LEAD_MODEL`, `LLM_FORMATTER_MODEL`, `EVAL_MODEL` и переменные `LLM_*` / `EVAL_*` в `.env`. Reasoning виден, если выбранная модель возвращает `reasoning_content`.
+Модели настраиваются через `LLM_LEAD_MODEL`, `LLM_FORMATTER_MODEL`, `EVAL_MODEL` и переменные `LLM_*` / `EVAL_*` в `.env`. Для локального профиля используется `LLM_PROVIDER=ollama` и native API Ollama с `num_ctx=16384`; для облачного — `LLM_PROVIDER=openai`. Reasoning виден, если модель его возвращает.
 
 ## Память диалога (Redis)
 
@@ -176,7 +221,7 @@ Eval считается пройденным, если `grounded=true`, `confide
 - `POST /api/chat` и `POST /api/chat/stream` принимают `{ "session_id": "...", "message": "..." }`.
 - Если `session_id` нет, сервер создаёт новый; ID возвращается в заголовке `X-Session-ID` и в событии `session`.
 - Сообщения хранятся в Redis-списке, метаданные и summary — в hash; TTL обновляется при каждом обращении.
-- После `SESSION_SUMMARY_TRIGGER` сообщений старые сжимаются моделью `hy4-flash` в summary, а в Redis остаются последние `SESSION_KEEP_RECENT`.
+- После `SESSION_SUMMARY_TRIGGER` сообщений старые сжимаются моделью `qwen3:1.7b` в summary, а в Redis остаются последние `SESSION_KEEP_RECENT`.
 - Для одной сессии используется распределённый lock, чтобы параллельные запросы не перезаписали историю.
 - Веб-чат сохраняет `session_id` в `localStorage` и в URL (`?session=...`), при перезагрузке восстанавливает историю через `GET /api/chat/session/{id}`.
 - Кнопка «Новый чат» создаёт новую сессию; текущая удаляется из Redis.

@@ -7,7 +7,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.config import Settings, settings
-from app.llm import build_eval_model, message_text
+from app.llm import build_eval_model, message_reasoning, message_text
 from app.prompts import EVAL_SYSTEM_PROMPT, build_eval_payload
 from app.schemas import EvalResult
 
@@ -122,6 +122,8 @@ async def evaluate_answer(
         ]
         response = await model.ainvoke(messages)
         raw = message_text(response)
+        if not raw.strip():
+            raw = message_reasoning(response)
         verdict = parse_eval_verdict(raw)
         return verdict_to_result(
             verdict,

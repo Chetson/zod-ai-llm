@@ -47,8 +47,12 @@ class Settings(BaseSettings):
     api_auth_token: str | None = None
     cors_origins: str = "*"
 
-    # LLM-слой (OpenCode Go, OpenAI-compatible API)
+    # LLM-слой (OpenCode Go / Ollama)
+    llm_provider: str = "openai"
     llm_base_url: str = "https://opencode.ai/inference/go/openai/v1"
+    llm_ollama_base_url: str = "http://host.docker.internal:11434"
+    llm_num_ctx: int = 16384
+    llm_keep_alive: str = "30m"
     llm_api_key: str | None = None
     llm_lead_model: str = "hy4-flash"
     llm_formatter_model: str = "glm-5.3-flash"
@@ -76,7 +80,7 @@ class Settings(BaseSettings):
     eval_temperature: float = 0.0
     eval_max_output_tokens: int = 1024
     eval_min_confidence: float = 0.65
-    eval_max_sources: int = 8
+    eval_max_sources: int = 6
     eval_source_chars: int = 1800
     eval_reasoning_effort: str | None = "low"
 
@@ -88,7 +92,18 @@ class Settings(BaseSettings):
     @property
     def resolved_embedding_api_key(self) -> str | None:
         key = self.embedding_api_key or self.opencode_api_key
-        return key.strip() if key and key.strip() else None
+        if key and key.strip():
+            return key.strip()
+        base = self.embedding_base_url.lower()
+        if "11434" in base or "localhost" in base or "127.0.0.1" in base:
+            return "ollama"
+        return None
+
+    @property
+    def llm_ready(self) -> bool:
+        if self.llm_provider.strip().lower() == "ollama":
+            return True
+        return bool(self.resolved_llm_api_key)
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -19,6 +19,7 @@ dependencies = [
     "redis[hiredis]>=5,<7",
     "langchain>=1.0,<2",
     "langchain-openai>=1.0,<2",
+    "langchain-ollama>=1.0,<2",
 ]
 
 [project.optional-dependencies]

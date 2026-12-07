@@ -9,6 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.models import Chunk
 
+CATEGORY_BOOST = {
+    "getting-started": 0.08,
+    "api": 0.07,
+    "errors": 0.05,
+    "packages": 0.04,
+    "integrations": 0.03,
+    "v4": 0.02,
+    "blog": 0.0,
+}
+
 
 @dataclass(frozen=True)
 class SearchHit:
@@ -51,9 +61,14 @@ async def vector_search(
         stmt = stmt.where(Chunk.source == source)
     if min_similarity is not None:
         stmt = stmt.where(distance <= 1 - min_similarity)
-    stmt = stmt.order_by(distance).limit(limit)
+    candidate_limit = max(limit * 4, limit + 10)
+    stmt = stmt.order_by(distance).limit(candidate_limit)
 
     rows = (await session.execute(stmt)).all()
+    rows = sorted(
+        rows,
+        key=lambda row: float(row[1]) - CATEGORY_BOOST.get(row[0].category, 0.0),
+    )[:limit]
     return [
         SearchHit(
             id=chunk.id,

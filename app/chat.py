@@ -48,7 +48,7 @@ from app.schemas import (
     ChatUsage,
     EvalResult,
 )
-from app.search import chunk_count
+from app.search import CATEGORY_BOOST, chunk_count
 from app.tools import search_knowledge
 
 logger = logging.getLogger(__name__)
@@ -69,6 +69,12 @@ def _add_usage(total: dict[str, int], usage: dict[str, int] | None) -> None:
         return
     for key in ("input_tokens", "output_tokens", "total_tokens"):
         total[key] = total.get(key, 0) + int(usage.get(key, 0))
+
+
+def _source_score(source: dict[str, object]) -> float:
+    similarity = float(source.get("similarity") or 0.0)
+    category = str(source.get("category") or "")
+    return similarity + CATEGORY_BOOST.get(category, 0.0)
 
 
 def _source_meta(source: dict[str, object]) -> dict[str, object]:
@@ -150,7 +156,7 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
 
     session_id = resolve_session_id(request.session_id)
 
-    if not settings.resolved_llm_api_key:
+    if not settings.llm_ready:
         yield {
             "event": "error",
             "data": {
@@ -353,7 +359,7 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
                 "",
             )
 
-        sources = list(sources_by_id.values())
+        sources = sorted(sources_by_id.values(), key=_source_score, reverse=True)
         yield {
             "event": "research",
             "data": {
@@ -508,7 +514,7 @@ async def chat_config() -> ChatConfigResponse:
         formatter_model=settings.llm_formatter_model,
         eval_model=settings.eval_model,
         eval_enabled=settings.eval_enabled,
-        configured=bool(settings.resolved_llm_api_key),
+        configured=settings.llm_ready,
         chunks=total,
         memory_backend="redis",
         session_ttl_seconds=settings.session_ttl_seconds,
