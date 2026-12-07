@@ -165,7 +165,7 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
     try:
         async with SessionFactory() as session:
             total_chunks = await chunk_count(session)
-    except Exception as exc:
+    except Exception:
         logger.exception("chat: database unavailable")
         yield {
             "event": "error",
@@ -204,7 +204,7 @@ async def stream_chat_events(request: ChatRequest) -> AsyncIterator[dict[str, An
         stored_messages = await session_store.get_messages(
             session_id, limit=settings.llm_history_messages
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("chat: session store failed")
         yield {
             "event": "error",

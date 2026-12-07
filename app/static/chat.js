@@ -49,8 +49,8 @@
   if (!state.sessionId) {
     const fromUrl = new URLSearchParams(window.location.search).get("session");
     const stored = localStorage.getItem(SESSION_KEY);
-    state.sessionId = fromUrl || stored || newSessionId();
-    localStorage.setItem(SESSION_KEY, state.sessionId);
+    state.sessionId = fromUrl || stored || null;
+    if (state.sessionId) localStorage.setItem(SESSION_KEY, state.sessionId);
   }
 
   const authHeader = () => {
@@ -89,6 +89,25 @@
       });
     }
     return renderMarkdownFallback(text);
+  }
+
+  function highlightCode(root) {
+    if (!window.hljs || !root) return;
+    root.querySelectorAll("pre code").forEach((block) => {
+      if (block.dataset.highlighted === "yes") return;
+      const languageClass = Array.from(block.classList).find((className) =>
+        className.startsWith("language-"),
+      );
+      if (!languageClass) return;
+      const language = languageClass.slice("language-".length);
+      try {
+        window.hljs.highlightElement(block);
+        const pre = block.closest("pre");
+        if (pre && language) pre.dataset.language = language;
+      } catch {
+        // если язык не поддерживается — оставляем блок как есть
+      }
+    });
   }
 
   function nearBottom(element) {
@@ -192,6 +211,18 @@
         { headers: authHeader() },
       );
       if (response.status === 404) {
+        const stale = state.sessionId;
+        state.sessionId = null;
+        localStorage.removeItem(SESSION_KEY);
+        try {
+          const url = new URL(window.location.href);
+          if (url.searchParams.get("session") === stale) {
+            url.searchParams.delete("session");
+            window.history.replaceState({}, "", url);
+          }
+        } catch {
+          // ignore
+        }
         return;
       }
       if (response.status === 401) {
@@ -215,6 +246,7 @@
           bubble.innerHTML = renderMarkdown(message.content || "");
           if (message.evaluation) renderEval(bubble, message.evaluation);
           renderStoredSources(bubble, message.sources || []);
+          highlightCode(bubble);
         }
         state.messages.push(message);
       });
@@ -525,6 +557,11 @@
           break;
         }
         case "done": {
+          if (answerRaf) {
+            cancelAnimationFrame(answerRaf);
+            flushAnswer();
+          }
+          highlightCode(bubble);
           setStatus(
             `готово · ${(Number(data.elapsed_ms || 0) / 1000).toFixed(1)} с`,
             "done",
@@ -590,6 +627,7 @@
       cancelAnimationFrame(answerRaf);
       flushAnswer();
     }
+    highlightCode(bubble);
   }
 
   function setStreaming(value) {
@@ -632,13 +670,15 @@
     setStatus("запуск", "working");
 
     try {
+      const sessionId = state.sessionId || newSessionId();
+      if (!state.sessionId) saveSession(sessionId);
       const response = await fetch("/api/chat/stream", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...authHeader(),
         },
-        body: JSON.stringify({ session_id: state.sessionId, message: text }),
+        body: JSON.stringify({ session_id: sessionId, message: text }),
         signal: state.controller.signal,
       });
 
@@ -669,6 +709,7 @@
     } catch (error) {
       if (error.name === "AbortError") {
         setStatus("остановлено", "idle");
+        highlightCode(bubble);
         if (state.assistantText) {
           state.messages.push({
             role: "assistant",
